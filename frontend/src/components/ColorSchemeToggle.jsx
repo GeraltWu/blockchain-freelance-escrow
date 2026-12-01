@@ -1,15 +1,16 @@
 import { ActionIcon, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { IconMoon, IconSun } from '@tabler/icons-react'
 
-// 深色模式切换(见 docs/ui-design.md「一、整体视觉风格」)
+// Color scheme control.
 export function ColorSchemeToggle() {
   const { setColorScheme } = useMantineColorScheme()
   const computed = useComputedColorScheme('light', { getInitialValueInEffect: true })
 
   return (
     <ActionIcon
-      variant="default"
+      variant="subtle"
       size="md"
+      className="mobile-touch-target"
       aria-label="Toggle color scheme"
       onClick={() => setColorScheme(computed === 'dark' ? 'light' : 'dark')}
     >

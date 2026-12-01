@@ -1,0 +1,75 @@
+{
+	"compiler": {
+		"version": "0.8.34+commit.80d5c536"
+	},
+	"language": "Solidity",
+	"output": {
+		"abi": [
+			{
+				"inputs": [
+					{
+						"internalType": "uint256",
+						"name": "projectId",
+						"type": "uint256"
+					},
+					{
+						"internalType": "uint8",
+						"name": "milestoneIndex",
+						"type": "uint8"
+					},
+					{
+						"internalType": "address",
+						"name": "opener",
+						"type": "address"
+					}
+				],
+				"name": "openCase",
+				"outputs": [
+					{
+						"internalType": "uint256",
+						"name": "caseId",
+						"type": "uint256"
+					}
+				],
+				"stateMutability": "nonpayable",
+				"type": "function"
+			}
+		],
+		"devdoc": {
+			"kind": "dev",
+			"methods": {},
+			"version": 1
+		},
+		"userdoc": {
+			"kind": "user",
+			"methods": {},
+			"version": 1
+		}
+	},
+	"settings": {
+		"compilationTarget": {
+			"EscrowCore.sol": "IDisputeOpening"
+		},
+		"evmVersion": "osaka",
+		"libraries": {},
+		"metadata": {
+			"bytecodeHash": "ipfs"
+		},
+		"optimizer": {
+			"enabled": false,
+			"runs": 200
+		},
+		"remappings": []
+	},
+	"sources": {
+		"EscrowCore.sol": {
+			"keccak256": "0x1f8e2ee04e7c5d44a11f9952ca0c0b1ac98d04ecf0a67131469b1aba85efc2de",
+			"license": "MIT",
+			"urls": [
+				"bzz-raw://c84b330f80a07aca340be333f2f06882a15beef783b26f5450b276c3ea61296d",
+				"dweb:/ipfs/QmdjpiiJus61jSXhGM9jvBM67f1gNS7FgxPzgLsUvCWsSP"
+			]
+		}
+	},
+	"version": 1
+}

@@ -7,5 +7,5 @@ def utcnow():
 
 
 def to_iso(dt):
-    """DateTime → ISO 8601 UTC 字符串(2026-08-19T10:00:00Z),见 docs/data-model.md 三"""
+    """Serialize a UTC datetime as an ISO 8601 string."""
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ') if dt else None

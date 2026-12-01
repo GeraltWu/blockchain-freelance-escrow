@@ -1,6 +1,6 @@
 import { createTheme } from '@mantine/core'
 
-// 主题配置,见 docs/ui-design.md「一、整体视觉风格」
+// Shared application theme.
 export const theme = createTheme({
   // 主色:蓝色,代表信任/金融,符合托管类产品的稳重感
   primaryColor: 'blue',

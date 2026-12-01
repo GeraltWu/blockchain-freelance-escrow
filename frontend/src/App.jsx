@@ -1,19 +1,23 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout.jsx'
-import { CreateEscrow } from './pages/CreateEscrow.jsx'
-import { Dashboard } from './pages/Dashboard.jsx'
-import { EscrowDetail } from './pages/EscrowDetail.jsx'
-import { TransactionHistory } from './pages/TransactionHistory.jsx'
 
-// 路由入口(对应 docs/architecture.md 的四个 Page)
+// 手机端按页面加载代码，首次打开只下载当前页面。
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx').then((module) => ({ default: module.Dashboard })))
+const Projects = lazy(() => import('./pages/Projects.jsx').then((module) => ({ default: module.Projects })))
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail.jsx').then((module) => ({ default: module.ProjectDetail })))
+const CreateProject = lazy(() => import('./pages/CreateProject.jsx').then((module) => ({ default: module.CreateProject })))
+const DisputeDetail = lazy(() => import('./pages/DisputeDetail.jsx').then((module) => ({ default: module.DisputeDetail })))
+
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<Dashboard />} />
-        <Route path="create" element={<CreateEscrow />} />
-        <Route path="escrow/:escrowId" element={<EscrowDetail />} />
-        <Route path="history" element={<TransactionHistory />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="projects/:projectId" element={<ProjectDetail />} />
+        <Route path="projects/:projectId/milestones/:milestoneIndex/dispute" element={<DisputeDetail />} />
+        <Route path="create" element={<CreateProject />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

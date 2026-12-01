@@ -6,17 +6,15 @@ import { blockExplorerUrl, hasWallet } from '../web3/wallet.js'
 import { shortenAddress } from '../utils/format.js'
 import { Mono } from './Mono.jsx'
 
-// 全站最重要的常驻组件:未连接 / 连接中 / 已连接 三种状态
-// (见 docs/ui-design.md「二、整体布局结构 - Header」)
-// 连接逻辑见 context/WalletContext.jsx,真实 MetaMask 授权流程
+// Persistent wallet entry in the header.
 
 function InstallWalletModal({ opened, onClose }) {
   return (
-    <Modal opened={opened} onClose={onClose} title="Wallet plugin not detected" centered>
+    <Modal opened={opened} onClose={onClose} title="Wallet not detected" centered>
       <Stack gap="sm">
         <Text size="sm">
-          No EIP-1193 compatible wallet (such as MetaMask) was detected in this browser.
-          Install MetaMask, then refresh the page to connect.
+          On your phone, open this site in the browser inside your wallet app, then connect again.
+          On desktop, install an EIP-1193 compatible wallet such as MetaMask and refresh this page.
         </Text>
         <Button
           component="a"
@@ -48,8 +46,8 @@ export function WalletButton() {
   // 连接中:loading 状态
   if (status === 'connecting') {
     return (
-      <Button loading size="sm" px={{ base: 'xs', xs: 'md' }}>
-        <Text span visibleFrom="xs">Connecting…</Text>
+      <Button loading size="sm" px={{ base: 'xs', xs: 'md' }} className="mobile-touch-target mobile-header-wallet" aria-label="Connecting wallet">
+        <Text span fz={{ base: 12, sm: 'inherit' }}>Connecting…</Text>
       </Button>
     )
   }
@@ -63,7 +61,10 @@ export function WalletButton() {
           onClick={handleConnect}
           size="sm"
           px={{ base: 'xs', xs: 'md' }}
+          className="mobile-touch-target mobile-header-wallet"
+          aria-label="Connect wallet"
         >
+          <Text span fz={{ base: 12, sm: 'inherit' }} hiddenFrom="xs">Connect</Text>
           <Text span visibleFrom="xs">Connect Wallet</Text>
         </Button>
         <InstallWalletModal opened={installOpened} onClose={closeInstall} />
@@ -79,9 +80,10 @@ export function WalletButton() {
           variant="light"
           leftSection={<IconWallet size={16} stroke={1.5} />}
           size="sm"
+          className="mobile-touch-target mobile-header-wallet"
         >
           <Group gap={6} wrap="nowrap">
-            <Mono inherit>{shortenAddress(address)}</Mono>
+            <Mono inherit className="mobile-wallet-address">{shortenAddress(address)}</Mono>
             {balanceEth && (
               <Mono inherit c="dimmed" visibleFrom="sm">
                 {balanceEth} ETH

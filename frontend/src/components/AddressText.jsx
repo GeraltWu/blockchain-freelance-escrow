@@ -3,15 +3,12 @@ import { notifications } from '@mantine/notifications'
 import { IconCopy } from '@tabler/icons-react'
 import { Mono } from './Mono.jsx'
 import { shortenAddress } from '../utils/format.js'
-import { useWallet } from '../hooks/useWallet.js'
 import { blockExplorerUrl } from '../web3/wallet.js'
 
-// 地址缩写 + 复制图标,全站统一规则(见 docs/ui-design.md「七、跨页面的交互细节」)
-// 点击地址文字新标签页打开区块浏览器;复制图标只复制不触发外层跳转
-export function AddressText({ address, size = 'sm' }) {
-  const { chainId } = useWallet()
+// Show a compact address while keeping the full value copyable.
+export function AddressText({ address, chainId, size = 'sm' }) {
   const copy = async (e) => {
-    e?.stopPropagation() // 在可点击容器(如 EscrowCard)内时不触发外层跳转
+    e?.stopPropagation()
     try {
       await navigator.clipboard.writeText(address)
       notifications.show({ message: 'Address copied', color: 'green' })
@@ -39,6 +36,7 @@ export function AddressText({ address, size = 'sm' }) {
         variant="subtle"
         color="gray"
         size="sm"
+        className="mobile-touch-target"
         onClick={copy}
         aria-label="Copy full address"
       >

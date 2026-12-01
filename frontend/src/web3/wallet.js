@@ -1,9 +1,8 @@
 import { BrowserProvider } from 'ethers'
 
-// 纯 web3 逻辑层(不依赖 React),对应 docs/architecture.md 的 web3/wallet.js:
-// 检测钱包、发起连接、静默恢复、事件监听。状态管理在 context/WalletContext.jsx
+// EIP-1193 wallet detection, connection, and event listeners.
 
-// 目标网络:Sepolia(docs/architecture.md 七.1)
+// Target network: Sepolia.
 export const TARGET_CHAIN_ID = 11155111
 
 // 常见网络 chainId → 名称(Header 网络徽章展示用)
@@ -40,6 +39,13 @@ export function requestAccounts() {
   return createProvider().send('eth_requestAccounts', [])
 }
 
+export function switchToSepolia() {
+  return window.ethereum.request({
+    method: 'wallet_switchEthereumChain',
+    params: [{ chainId: '0xaa36a7' }],
+  })
+}
+
 // 静默获取已授权账户(不弹窗):页面刷新后靠它恢复连接状态
 export function getAuthorizedAccounts() {
   return createProvider().send('eth_accounts', [])
@@ -51,7 +57,7 @@ export async function getChainId() {
   return Number(hex)
 }
 
-// 查询余额,返回 wei 字符串(金额一律 wei 字符串,见 docs/data-model.md 三)
+// Return balances as wei strings to avoid floating-point loss.
 export async function getBalanceWei(provider, address) {
   return (await provider.getBalance(address)).toString()
 }

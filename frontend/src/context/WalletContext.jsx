@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notifications } from '@mantine/notifications'
 import { WalletContext } from './wallet-context.js'
+import { logoutWalletSession } from '../api/privateContent.js'
 import {
   getAuthorizedAccounts,
   getBalanceWei,
@@ -12,7 +13,7 @@ import {
 } from '../web3/wallet.js'
 import { formatEth, shortenAddress } from '../utils/format.js'
 
-// 全局钱包状态(对应 docs/architecture.md 的 context/WalletContext.jsx):
+// Shared wallet state:
 // status: disconnected | connecting | connected
 // provider: 只读(view 调用/查余额);signer: 发交易用(调合约写方法时才需要)
 const INITIAL_WALLET = {
@@ -107,8 +108,11 @@ export function WalletProvider({ children }) {
   useEffect(() => {
     if (!hasWallet()) return
     return onWalletEvents({
-      onAccountsChanged: (accounts) => {
-        applyAccounts(accounts)
+      onAccountsChanged: async (accounts) => {
+        if (walletRef.current.address?.toLowerCase() !== accounts[0]?.toLowerCase()) {
+          try { await logoutWalletSession() } catch { /* Local wallet state still updates. */ }
+        }
+        await applyAccounts(accounts)
       },
       onChainChanged: async () => {
         // 网络变了:provider/signer 绑定的是旧网络,必须重新构造
@@ -123,6 +127,7 @@ export function WalletProvider({ children }) {
   // 断开:MetaMask 没有程序化断开的方法,清空本地状态即可
   // 用户之后点 Connect 会重新走授权流程
   const disconnect = useCallback(() => {
+    logoutWalletSession().catch(() => {})
     setWallet(INITIAL_WALLET)
   }, [])
 

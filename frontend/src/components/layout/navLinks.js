@@ -1,7 +1,7 @@
-import { IconHistory, IconHome2, IconPlus } from '@tabler/icons-react'
+import { IconBriefcase, IconHome2, IconPlus } from '@tabler/icons-react'
 
 export const NAV_LINKS = [
-  { to: '/', label: 'Dashboard', icon: IconHome2, end: true },
-  { to: '/create', label: 'Create Escrow', icon: IconPlus, end: false },
-  { to: '/history', label: 'Transaction History', icon: IconHistory, end: false },
+  { to: '/', label: 'Dashboard', mobileLabel: 'Home', icon: IconHome2, end: true },
+  { to: '/projects', label: 'Projects', icon: IconBriefcase, end: false },
+  { to: '/create', label: 'Create project', mobileLabel: 'Create', icon: IconPlus, end: true },
 ]

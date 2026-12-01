@@ -1,6 +1,5 @@
-# 所有模型在这里导入一次,保证 db.create_all() 能看到全部表
-from .escrow import Escrow
-from .milestone import Milestone
-from .transaction import Transaction
+# Import models once so db.create_all() can see the current schema.
+from .project_metadata import ProjectMetadata
+from .content_record import ContentRecord
 
-__all__ = ['Escrow', 'Milestone', 'Transaction']
+__all__ = ['ProjectMetadata', 'ContentRecord']

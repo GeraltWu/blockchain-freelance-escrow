@@ -1,122 +1,17 @@
-# Blockchain Freelance Escrow
+# Freelance Escrow
 
-A milestone-based freelance payment DApp running on the Ethereum Sepolia testnet. Clients lock test ETH in a smart contract, freelancers submit milestone work, and payments are released after approval or dispute resolution.
+A mobile-first milestone escrow application for Ethereum Sepolia. The repository contains three Solidity contracts, a Flask API, and a React interface.
 
-## Live Demo
+The interface supports a public project overview, project list and details, wallet connection, and project actions: create, accept, cancel before funding, fund, submit or resubmit a milestone, request one revision, approve a milestone, raise a dispute, refund an expired pending milestone, and withdraw credited ETH. The dispute page supports evidence hashes and arbitrator rulings. The API reads current project state directly from Sepolia RPC; the database stores project names, private descriptions, and verified original text. The three contracts are deployed on Sepolia; local contract addresses and RPC settings live in ignored `.env` files.
 
-- Primary: <https://escrow.wuziran.fun/>
-- Render backup: <https://freelance-escrow-front.onrender.com/>
+## Local development
 
-The primary deployment is recommended. The Render backend may sleep after a period of inactivity. If the backup site cannot load data, open <https://freelance-escrow-api.onrender.com/api/escrows?page_size=1> and refresh the frontend after the service starts.
+Backend dependencies are listed in `backend/requirements.txt`. From `backend/`, start the API with `python run.py`; it listens on `http://127.0.0.1:61061`. The default SQLite path is `backend/instance/escrow.db`, which is ignored by Git.
 
-## Features
+Frontend dependencies are listed in `frontend/package.json`. From `frontend/`, run `npm run dev` and open `http://localhost:61060/`. Vite proxies `/api` to the Flask server. Run `npm run lint` and `npm run build` to check the interface.
 
-- MetaMask wallet connection
-- Client, Freelancer, and Arbitrator roles
-- Escrow creation and funding
-- Milestone submission and payment release
-- Dispute raising and arbitration
-- Timeout refunds
-- Project dashboard and transaction history
-- Responsive interface for the MetaMask mobile browser
+The wallet sign-in prompt uses `AUTH_ORIGIN` from `backend/.env` (default: `http://localhost:61060`). Set it to the actual frontend origin when using a different host or port. For an HTTPS deployment, set `COOKIE_SECURE=1`.
 
-## Technology Stack
+Only the API process is needed; there is no indexer service or deployment block setting. The API reads `nextProjectId` from ProjectRegistry and project state from EscrowCore at one Sepolia block per request. A newly mined transaction is visible when the RPC reports that block. Project names and descriptions are stored separately after wallet sign-in; private text is stored only after six later blocks and receipt/hash verification.
 
-- **Smart Contract:** Solidity, Ethereum Sepolia
-- **Frontend:** React, Vite, Mantine, Ethers.js
-- **Backend:** Flask, Flask-SQLAlchemy
-- **Database:** SQLite
-- **Deployment:** Nginx, Gunicorn, Render
-
-## Project Structure
-
-```text
-├── contracts/   # Solidity contract and compiled artifacts
-├── backend/     # Flask API and SQLite models
-├── frontend/    # React application
-└── docs/        # Design documents, diagrams, and report
-```
-
-## Local Development
-
-### Backend
-
-```bash
-cd backend
-python -m venv .venv
-```
-
-Activate the virtual environment and install dependencies:
-
-```bash
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-Copy `.env.example` to `.env`, then start the API:
-
-```bash
-python run.py
-```
-
-The backend runs at `http://127.0.0.1:61131`.
-
-### Frontend
-
-```bash
-cd frontend
-npm ci
-```
-
-Copy `.env.example` to `.env` and configure:
-
-```dotenv
-VITE_API_BASE_URL=/api
-VITE_CONTRACT_ADDRESS=0x1aba804808190d83234548ac8408cde08087c6f3
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Open <http://localhost:61130/>. Vite proxies local `/api` requests to the Flask backend.
-
-## Build and Check
-
-```bash
-cd frontend
-npm run lint
-npm run build
-```
-
-The production files are generated in `frontend/dist`.
-
-## Deployment
-
-The primary deployment serves the built frontend through Nginx and proxies `/api` to Gunicorn. Keep `VITE_API_BASE_URL=/api` for this same-origin setup.
-
-For the Render backup, deploy `backend` as a Web Service and `frontend` as a Static Site.
-
-Frontend environment variable:
-
-```dotenv
-VITE_API_BASE_URL=https://freelance-escrow-api.onrender.com/api
-```
-
-Backend environment variable:
-
-```dotenv
-CORS_ORIGINS=https://freelance-escrow-front.onrender.com
-```
-
-Vite environment variables are applied during the build, so the frontend must be rebuilt after changing them. SQLite on Render is intended only for the backup demonstration because service restarts may remove local database data; blockchain funds and states remain on Sepolia.
-
-## Documentation
-
-- [Assignment report](docs/SC6113-Individual-Assignment-Report.md)
-- [System architecture](docs/architecture.md)
-- [API specification](docs/api-spec.md)
-- [Data model](docs/data-model.md)
+Put the three contract addresses, an HTTP(S) Sepolia RPC URL, and a random `AUTH_SECRET_KEY` in `backend/.env`. Set `VITE_REGISTRY_ADDRESS`, `VITE_CORE_ADDRESS`, and `VITE_MANAGER_ADDRESS` in `frontend/.env` and restart Vite. The backend uses its RPC URL for public project pages and wallet role checks; do not expose a private RPC key in frontend configuration. Work statements, revision reasons, and evidence are hashed exactly as entered. After six additional blocks, the author can save original text through a wallet-signed session; the API checks the successful transaction event and matching hash before storing it. Only the three project participants can read stored text. Keep a copy until the UI confirms saving succeeded; the original text and transaction hash can be used to retry without sending another transaction. Off-chain records are keyed by chain ID, Core address, and project ID. Existing titles and descriptions in the old local project table are copied to `project_metadata` on API startup. See [contracts](contracts/README.md) and the [design documents](docs/design/README.md).

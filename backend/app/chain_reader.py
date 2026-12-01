@@ -1,0 +1,203 @@
+"""Read current Sepolia project state directly; no background index is needed."""
+
+import json
+from datetime import datetime, timezone
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from .utils.validators import is_valid_address
+
+
+PROJECT_STATUSES = ('CREATED', 'ACCEPTED', 'FUNDED', 'COMPLETED', 'CANCELLED')
+MILESTONE_STATUSES = ('PENDING', 'SUBMITTED', 'REVISION_REQUESTED', 'DISPUTED', 'RELEASED', 'REFUNDED')
+NEXT_PROJECT_ID = '0xe935b7b1'
+GET_PROJECT = '0xf0f3f2c8'
+GET_MILESTONE = '0x056da8df'
+
+
+class TransientRpcError(RuntimeError):
+    """A temporary provider or network failure."""
+
+
+class JsonRpc:
+    def __init__(self, url):
+        if not url or not url.startswith(('http://', 'https://')):
+            raise ValueError('RPC_URL must be an HTTP(S) URL')
+        self.url = url
+        self.request_id = 0
+
+    def _post(self, payload, label):
+        body = json.dumps(payload).encode('utf-8')
+        request = Request(self.url, data=body, headers={'Content-Type': 'application/json'})
+        try:
+            with urlopen(request, timeout=20) as response:
+                payload = json.load(response)
+        except HTTPError as error:
+            try:
+                message = json.load(error).get('error', {}).get('message')
+            except (ValueError, AttributeError):
+                message = None
+            error_type = TransientRpcError if error.code == 429 or error.code >= 500 else RuntimeError
+            raise error_type(f'{label} failed: {message or f"HTTP {error.code}"}') from None
+        except (URLError, TimeoutError, OSError) as error:
+            raise TransientRpcError(f'{label} temporarily unavailable: {error.reason if isinstance(error, URLError) else error}') from None
+        return payload
+
+    @staticmethod
+    def _result(payload, request_id, label):
+        if not isinstance(payload, dict) or payload.get('id') != request_id:
+            raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
+        if payload.get('error'):
+            message = payload['error'].get('message', 'RPC error')
+            error_type = TransientRpcError if payload['error'].get('code') in (-32005, -32603) else RuntimeError
+            raise error_type(f'{label} failed: {message}')
+        if 'result' not in payload:
+            raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
+        return payload['result']
+
+    def call(self, method, params):
+        self.request_id += 1
+        request_id = self.request_id
+        payload = self._post({
+            'jsonrpc': '2.0', 'id': request_id,
+            'method': method, 'params': params,
+        }, method)
+        return self._result(payload, request_id, method)
+
+    def batch(self, calls):
+        if not calls:
+            return []
+        requests = []
+        for method, params in calls:
+            self.request_id += 1
+            requests.append({
+                'jsonrpc': '2.0', 'id': self.request_id,
+                'method': method, 'params': params,
+            })
+        responses = self._post(requests, 'RPC batch')
+        if not isinstance(responses, list) or len(responses) != len(requests):
+            raise RuntimeError('RPC batch returned an invalid response')
+        by_id = {item.get('id'): item for item in responses if isinstance(item, dict)}
+        return [self._result(by_id.get(item['id']), item['id'], item['method']) for item in requests]
+
+
+def _bytes_result(hex_value):
+    if not isinstance(hex_value, str) or not hex_value.startswith('0x'):
+        raise ValueError('Invalid contract response')
+    return bytes.fromhex(hex_value[2:])
+
+
+def _word(data, offset):
+    if offset < 0 or offset + 32 > len(data):
+        raise ValueError('Truncated contract response')
+    return int.from_bytes(data[offset:offset + 32], 'big')
+
+
+def _address(data, offset):
+    return '0x' + data[offset + 12:offset + 32].hex()
+
+
+def _time(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if seconds else None
+
+
+def decode_project(hex_value):
+    data = _bytes_result(hex_value)
+    if len(data) != 8 * 32:
+        raise ValueError('Unexpected getProject response length')
+    status = _word(data, 5 * 32)
+    count = _word(data, 4 * 32)
+    if status >= len(PROJECT_STATUSES) or not 1 <= count <= 10:
+        raise ValueError('Invalid project state on chain')
+    return {
+        'client': _address(data, 0),
+        'freelancer': _address(data, 32),
+        'arbitrator': _address(data, 64),
+        'deadline': _time(_word(data, 3 * 32)),
+        'milestoneCount': count,
+        'status': PROJECT_STATUSES[status],
+        'totalWei': str(_word(data, 6 * 32)),
+        'unresolvedWei': str(_word(data, 7 * 32)),
+    }
+
+
+def decode_milestone(hex_value):
+    data = _bytes_result(hex_value)
+    base = _word(data, 0)
+    description_head = base + _word(data, base)
+    length = _word(data, description_head)
+    if length > 200 or description_head + 32 + length > len(data):
+        raise ValueError('Invalid milestone description')
+    status = _word(data, base + 2 * 32)
+    if status >= len(MILESTONE_STATUSES):
+        raise ValueError('Unknown milestone status')
+    return {
+        'description': data[description_head + 32:description_head + 32 + length].decode('utf-8'),
+        'amountWei': str(_word(data, base + 32)),
+        'status': MILESTONE_STATUSES[status],
+        'workHash': '0x' + data[base + 3 * 32:base + 4 * 32].hex(),
+        'revisionReasonHash': '0x' + data[base + 4 * 32:base + 5 * 32].hex(),
+        'revisionCount': _word(data, base + 5 * 32),
+        'lastSubmittedAt': _time(_word(data, base + 6 * 32)),
+        'resolvedAt': _time(_word(data, base + 7 * 32)),
+    }
+
+
+class ChainReader:
+    def __init__(self, config, rpc=None):
+        for key in ('REGISTRY_ADDRESS', 'CORE_ADDRESS'):
+            if not is_valid_address(config.get(key)):
+                raise ValueError(f'{key} must be a deployed contract address')
+        self.config = config
+        self.rpc = rpc or JsonRpc(config.get('RPC_URL'))
+        chain_id, block_number = self.rpc.batch([
+            ('eth_chainId', []), ('eth_blockNumber', []),
+        ])
+        if int(chain_id, 16) != config['TARGET_CHAIN_ID']:
+            raise RuntimeError('RPC is connected to the wrong chain')
+        self.block_number = int(block_number, 16)
+        self.block_tag = hex(self.block_number)
+        next_id = self._call(config['REGISTRY_ADDRESS'], NEXT_PROJECT_ID)
+        self.project_count = int(next_id, 16) - 1
+        if self.project_count < 0:
+            raise ValueError('Invalid nextProjectId response')
+
+    def _call(self, address, data):
+        return self.rpc.call('eth_call', [{'to': address, 'data': data}, self.block_tag])
+
+    def project(self, project_id, include_milestones=False):
+        if not 1 <= project_id <= self.project_count:
+            return None
+        result = self.projects([project_id])[0]
+        if include_milestones:
+            calls = [
+                ('eth_call', [{
+                    'to': self.config['CORE_ADDRESS'],
+                    'data': GET_MILESTONE + f'{project_id:064x}{index:064x}',
+                }, self.block_tag])
+                for index in range(result['milestoneCount'])
+            ]
+            result['milestones'] = [
+                {'index': index, **decode_milestone(raw)}
+                for index, raw in enumerate(self.rpc.batch(calls))
+            ]
+        return result
+
+    def projects(self, project_ids):
+        ids = list(project_ids)
+        if any(not 1 <= project_id <= self.project_count for project_id in ids):
+            raise ValueError('Invalid project ID')
+        calls = [
+            ('eth_call', [{
+                'to': self.config['CORE_ADDRESS'],
+                'data': GET_PROJECT + f'{project_id:064x}',
+            }, self.block_tag])
+            for project_id in ids
+        ]
+        return [
+            {
+                **decode_project(raw), 'projectId': project_id,
+                'chainId': self.config['TARGET_CHAIN_ID'], 'readBlock': self.block_number,
+            }
+            for project_id, raw in zip(ids, self.rpc.batch(calls))
+        ]
