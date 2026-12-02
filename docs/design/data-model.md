@@ -82,7 +82,7 @@ Core 保存 `projects[projectId]`、`milestones[projectId][index]`、`credits[pr
 
 ## 文字与哈希
 
-阶段描述直接存链上。项目标题、项目较长说明、成果说明、修订原因和争议证据正文存数据库；链上写入后三类文字的哈希。统一编码规则为：前端把输入原文转换为 UTF-8 字节并计算 `keccak256`，不做 trim、换行替换或 Unicode 正规化；后端在对应交易六确认后对原文重算哈希，并与链上事件核对，再保存不可修改的正文记录。界面限制标题 120 字符、项目说明 2000 字符、成果说明 1000 字符、修订原因 1000 字符、单条证据 1000 字符。
+阶段描述直接存链上。项目标题、项目较长说明、成果说明、修订原因和争议证据正文存数据库；链上写入后三类文字的哈希。统一编码规则为：前端把输入原文转换为 UTF-8 字节并计算 `keccak256`，不做 trim、换行替换或 Unicode 正规化；后端在对应交易成功后对原文重算哈希，并与链上事件核对，再保存不可修改的正文记录。界面限制标题 120 字符、项目说明 2000 字符、成果说明 1000 字符、修订原因 1000 字符、单条证据 1000 字符。
 
 ## 链下数据库表
 
@@ -90,5 +90,8 @@ Core 保存 `projects[projectId]`、`milestones[projectId][index]`、`credits[pr
 |---|---|---|
 | `project_metadata` | `chain_id`, `core_address`, `project_id`, `title`, `description` | `(chain_id, core_address, project_id)` 主键；只保存链下展示字段 |
 | `content_records` | `id`, `chain_id`, `core_address`, `project_id`, `case_id`, `milestone_index`, `kind`, `author_address`, `body`, `content_hash`, `tx_hash`, `block_number`, `log_index`, `created_at` | `(chain_id, tx_hash, log_index)` 唯一；按部署和项目索引 |
+| `activity_events` | `id`, `chain_id`, `core_address`, `project_id`, `block_number`, `tx_hash`, `log_index`, `payload` | `(chain_id, core_address, tx_hash, log_index)` 唯一；按部署、项目和自增 ID 翻页 |
+| `activity_cursor` | `chain_id`, `core_address`, `block_number`, `checked_at` | `(chain_id, core_address)` 主键；记录已扫描到的区块 |
+| `project_snapshot` | `chain_id`, `core_address`, `read_block`, `checked_at`, `projects` | `(chain_id, core_address)` 主键；公开列表与图表共用的 10 秒快照 |
 
-项目与阶段状态不存数据库；API 在请求时固定区块高度并从 Registry、Core 直接读取，金额以 wei 十进制字符串返回，避免 JavaScript 浮点精度问题。链下记录通过 `(chain_id, core_address, project_id)` 对应链上项目，避免同一链重新部署后编号重复；读取或写入时，从 Core 取得 Client、Freelancer、Arbitrator 地址，再与钱包签名会话的地址比较。只有 Client 能修改标题和说明，三方可读私有说明与正文；正文作者还需通过交易发送者、事件和哈希校验。旧 `projects` 表中的标题和说明在 API 首次启动时复制到 `project_metadata`，并重命名为 `legacy_projects`；旧链上镜像表不再用于读取。
+项目与阶段的权威状态仍在链上；公开项目摘要会短时存入 `project_snapshot`，详情和权限校验始终从 Registry、Core 当前读取。金额以 wei 十进制字符串返回，避免 JavaScript 浮点精度问题。`activity_events` 保存解码后的公开事件，首次从部署区块回填，以后按需增量补齐并重扫最近 12 个区块；事件和游标在同一数据库事务提交。链下记录通过 `(chain_id, core_address, project_id)` 对应链上项目，避免同一链重新部署后编号重复；读取或写入私有数据时，从 Core 取得 Client、Freelancer、Arbitrator 地址，再与钱包签名会话的地址比较。只有 Client 能修改标题和说明，三方可读私有说明与正文；正文作者还需通过交易发送者、事件和哈希校验。旧 `projects` 表中的标题和说明在 API 首次启动时复制到 `project_metadata`，并重命名为 `legacy_projects`；旧链上镜像表不再用于读取。

@@ -9,7 +9,7 @@ export function HashVerifier({ hash }) {
 
   return (
     <Stack gap="xs">
-      <Button size="xs" variant="subtle" w="fit-content" onClick={() => { setOpened((value) => !value); setBody('') }}>
+      <Button size="sm" variant="light" w="fit-content" onClick={() => { setOpened((value) => !value); setBody('') }}>
         {opened ? 'Close verifier' : 'Verify shared text'}
       </Button>
       {opened && (

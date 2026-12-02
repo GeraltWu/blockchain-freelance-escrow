@@ -32,18 +32,16 @@ class TestConfig:
 
 class FakeRpc:
     def __init__(self):
-        self.latest = 107
+        self.receipt_status = '0x1'
 
     def call(self, method, params):
         if method == 'eth_chainId':
             return hex(11155111)
-        if method == 'eth_blockNumber':
-            return hex(self.latest)
         if method == 'web3_sha3':
             return HASH if params[0] == '0x616263' else '0x' + 'ff' * 32
         if method == 'eth_getTransactionReceipt':
             return {
-                'status': '0x1', 'blockNumber': hex(100), 'from': FREELANCER,
+                'status': self.receipt_status, 'blockNumber': hex(100), 'from': FREELANCER,
                 'to': CORE,
                 'logs': [{
                     'address': CORE,
@@ -112,9 +110,9 @@ class PrivateContentTest(unittest.TestCase):
         }
         fake = FakeRpc()
         with patch('app.routes.content.ChainReader', return_value=FakeReader()), patch('app.routes.content.JsonRpc', return_value=fake):
-            fake.latest = 105
-            self.assertEqual(self.client.post('/api/content', json=payload).status_code, 425)
-            fake.latest = 107
+            fake.receipt_status = '0x0'
+            self.assertEqual(self.client.post('/api/content', json=payload).status_code, 409)
+            fake.receipt_status = '0x1'
             self.assertEqual(self.client.post('/api/content', json={**payload, 'body': 'wrong'}).status_code, 400)
             response = self.client.post('/api/content', json=payload)
             self.assertEqual(response.status_code, 201)

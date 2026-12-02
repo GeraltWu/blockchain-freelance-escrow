@@ -14,7 +14,7 @@ import {
   Title,
 } from '@mantine/core'
 import { IconAlertCircle, IconBriefcase, IconPlus, IconRefresh } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getProjects } from '../api/projects.js'
 import { Mono } from '../components/Mono.jsx'
@@ -40,22 +40,22 @@ const ROLE_OPTIONS = [
 
 function ProjectCard({ project }) {
   return (
-    <Card component={Link} to={`/projects/${project.projectId}`} withBorder p="md" className="project-card">
-      <Stack gap="sm">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Title order={3} size="h4" lineClamp={2} style={{ minWidth: 0 }}>
+    <Card component={Link} to={`/projects/${project.projectId}`} withBorder p="sm" className="project-card">
+      <Stack gap={6}>
+        <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+          <Title order={3} size="h5" lineClamp={2} style={{ minWidth: 0 }}>
             {project.title || `Project #${project.projectId}`}
           </Title>
-          <StatusBadge status={project.status} size="sm" />
+          <StatusBadge status={project.status} size="xs" />
         </Group>
-        <Group justify="space-between" align="flex-end" gap="sm">
-          <div>
-            <Text size="xs" c="dimmed">Total escrow</Text>
-            <Mono fw={700} size="lg">{formatEth(project.totalWei)} ETH</Mono>
-          </div>
+        <Group justify="space-between" align="baseline" gap="xs">
+          <Group gap={6} align="baseline" wrap="nowrap">
+            <Text size="xs" c="dimmed">Escrow</Text>
+            <Mono fw={700} size="md">{formatEth(project.totalWei)} ETH</Mono>
+          </Group>
           <Text size="xs" c="dimmed">#{project.projectId}</Text>
         </Group>
-        <Group gap="xs" justify="space-between" wrap="wrap">
+        <Group gap={6} wrap="wrap">
           <Text size="xs" c="dimmed">Client {shortenAddress(project.client)}</Text>
           <Text size="xs" c="dimmed">Freelancer {shortenAddress(project.freelancer)}</Text>
         </Group>
@@ -71,10 +71,13 @@ export function Projects() {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [retryKey, setRetryKey] = useState(0)
+  const forceNext = useRef(false)
   const [result, setResult] = useState({ loading: true, data: null, error: null })
 
   useEffect(() => {
     let cancelled = false
+    const refresh = forceNext.current
+    forceNext.current = false
     async function load() {
       setResult((previous) => ({ ...previous, loading: true, error: null }))
       try {
@@ -84,6 +87,7 @@ export function Projects() {
           address: mineOnly && address ? address : undefined,
           role: mineOnly && address && role ? role : undefined,
           status: status || undefined,
+          refresh: refresh ? 1 : undefined,
         })
         if (!cancelled) setResult({ loading: false, data, error: null })
       } catch (error) {
@@ -97,19 +101,20 @@ export function Projects() {
   const changeMineOnly = (checked) => { setMineOnly(checked); setPage(1) }
   const changeRole = (value) => { setRole(value || ''); setPage(1) }
   const changeStatus = (value) => { setStatus(value || ''); setPage(1) }
+  const refreshProjects = () => { forceNext.current = true; setRetryKey((key) => key + 1) }
   const { loading, data, error } = result
 
   return (
-    <Stack gap="lg">
+    <Stack gap="md">
       <Group justify="space-between" align="flex-start" gap="sm">
         <div><Title order={1} size="h2">Projects</Title><Text size="sm" c="dimmed" mt={4}>Browse current escrow projects on Sepolia.</Text></div>
         <Group gap="xs">
-          <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={() => setRetryKey((key) => key + 1)}>Refresh</Button>
+          <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={refreshProjects}>Refresh</Button>
           <Button component={Link} to="/create" leftSection={<IconPlus size={16} />}>Create</Button>
         </Group>
       </Group>
 
-      <Stack gap="sm">
+      <Stack gap="xs">
         <Switch
           label="Only my projects"
           description={address ? undefined : 'Connect a wallet to filter by your address'}
@@ -140,13 +145,14 @@ export function Projects() {
         <Alert color="red" icon={<IconAlertCircle size={18} />} title="Projects are unavailable">
           <Stack gap="xs">
             <Text size="sm">{error.response?.data?.error?.message || error.message}</Text>
-            <Button variant="light" w="fit-content" leftSection={<IconRefresh size={16} />} onClick={() => setRetryKey((key) => key + 1)}>Retry</Button>
+            <Button variant="light" w="fit-content" leftSection={<IconRefresh size={16} />} onClick={refreshProjects}>Retry</Button>
           </Stack>
         </Alert>
       )}
+      {data?.stale && <Alert color="yellow">The RPC is unavailable. Showing saved projects through block {data.readBlock}.</Alert>}
 
       {loading ? (
-        <Stack gap="sm">{[0, 1, 2].map((item) => <Skeleton key={item} height={152} radius="md" />)}</Stack>
+        <Stack gap="sm">{[0, 1, 2].map((item) => <Skeleton key={item} height={104} radius="md" />)}</Stack>
       ) : !error && data?.items.length === 0 ? (
         <Center py={64}>
           <Stack align="center" gap="xs" maw={320}>

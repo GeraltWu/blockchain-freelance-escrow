@@ -21,9 +21,12 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     TARGET_CHAIN_ID = 11155111
     RPC_URL = os.getenv('RPC_URL')
+    HISTORY_RPC_URL = os.getenv('HISTORY_RPC_URL', 'https://ethereum-sepolia-rpc.publicnode.com')
     REGISTRY_ADDRESS = os.getenv('REGISTRY_ADDRESS')
     CORE_ADDRESS = os.getenv('CORE_ADDRESS')
     MANAGER_ADDRESS = os.getenv('MANAGER_ADDRESS')
+    _history_from = os.getenv('HISTORY_FROM_BLOCK') or os.getenv('DEPLOYMENT_BLOCK', '')
+    HISTORY_FROM_BLOCK = int(_history_from) if _history_from.isdecimal() else None
     SECRET_KEY = os.getenv('AUTH_SECRET_KEY')
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'

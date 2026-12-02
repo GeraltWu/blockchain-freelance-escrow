@@ -32,7 +32,7 @@ export function RecoverContentForm({ projectId, milestoneIndex, caseId, kind, si
 
   return (
     <Stack gap="xs">
-      <Button size="xs" variant="subtle" w="fit-content" onClick={() => setOpened((value) => !value)}>
+      <Button size="sm" variant="light" w="fit-content" onClick={() => setOpened((value) => !value)}>
         {opened ? 'Close text recovery' : 'Save text from a past transaction'}
       </Button>
       {opened && <>

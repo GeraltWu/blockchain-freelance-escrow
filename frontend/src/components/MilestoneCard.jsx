@@ -41,8 +41,8 @@ export function MilestoneCard({ project, milestone, isClient, isFreelancer, nowM
   }
 
   return (
-    <Card withBorder p="md">
-      <Stack gap="sm">
+    <Card withBorder p="sm">
+      <Stack gap="xs">
         <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
           <Stack gap={4} style={{ minWidth: 0 }}>
             <Text size="xs" c="dimmed">Milestone {milestone.index + 1}</Text>
@@ -88,12 +88,12 @@ export function MilestoneCard({ project, milestone, isClient, isFreelancer, nowM
               onChange={(event) => setContent(event.currentTarget.value)}
             />
             <Alert color="yellow" title="Keep a copy of this text">
-              Only its hash goes on-chain. After the transaction has six confirmed blocks, the app will verify the event and save this text for the project participants. Keep the page open and retain a copy until it says saved.
+              Only its hash goes on-chain. Once the transaction succeeds, the app verifies the event and saves this text for the project participants. Keep a copy until it says saved.
             </Alert>
             <Group gap="xs">
               <Button size="sm" variant="light" leftSection={<IconCopy size={15} />} disabled={!content || !navigator.clipboard} onClick={() => navigator.clipboard.writeText(content)}>Copy text</Button>
               <Button size="sm" loading={pendingAction === key(editorAction)} disabled={!content || disabled || Boolean(pendingAction)} onClick={() => onAction({ action: editorAction, milestoneIndex: milestone.index, content })}>{CONTENT_ACTIONS[editorAction]}</Button>
-              <Button size="sm" variant="subtle" onClick={() => setEditorAction(null)}>Close</Button>
+              <Button size="sm" variant="light" onClick={() => setEditorAction(null)}>Close</Button>
             </Group>
           </Stack>
         )}

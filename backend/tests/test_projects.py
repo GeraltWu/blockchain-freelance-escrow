@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from app import create_app
+from app.chain_reader import TransientRpcError
 from app.extensions import db
 from app.models import ProjectMetadata
 
@@ -60,9 +61,12 @@ class ProjectRoutesTest(unittest.TestCase):
         db.session.commit()
         self.reader_patch = patch('app.routes.projects.ChainReader', return_value=FakeReader())
         self.reader_patch.start()
+        self.snapshot_reader_patch = patch('app.public_state.ChainReader', return_value=FakeReader())
+        self.snapshot_reader_patch.start()
 
     def tearDown(self):
         self.reader_patch.stop()
+        self.snapshot_reader_patch.stop()
         db.session.remove()
         db.drop_all()
         self.context.pop()
@@ -114,6 +118,26 @@ class ProjectRoutesTest(unittest.TestCase):
         self.assertEqual(data['database'], 'ok')
         self.assertEqual(data['rpc'], 'ok')
         self.assertEqual(data['projectCount'], 2)
+
+    def test_dashboard_summary_uses_current_chain_state(self):
+        response = self.client.get('/api/analytics/summary')
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data['projectStatuses']['ACCEPTED'], 1)
+        self.assertEqual(data['projectStatuses']['FUNDED'], 1)
+        self.assertEqual(data['fundedWei'], '200')
+        self.assertEqual(data['readBlock'], 50)
+
+    def test_public_snapshot_reuses_data_and_survives_rpc_failure(self):
+        first = self.client.get('/api/projects').get_json()
+        self.assertEqual(first['source'], 'chain')
+        second = self.client.get('/api/projects').get_json()
+        self.assertEqual(second['source'], 'database')
+        with patch('app.public_state.ChainReader', side_effect=TransientRpcError('offline')):
+            stale = self.client.get('/api/projects?refresh=1').get_json()
+        self.assertTrue(stale['stale'])
+        self.assertEqual(stale['source'], 'database')
+        self.assertEqual(stale['items'], second['items'])
 
 
 if __name__ == '__main__':

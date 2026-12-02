@@ -102,16 +102,18 @@ event DisputeResolved(uint256 indexed caseId, uint256 indexed projectId, uint8 i
 
 | 方法与路径 | 权限 | 请求与返回 |
 |---|---|---|
-| `GET /projects?address=&role=&status=&page=1&pageSize=10` | 公开摘要 | `{items,total,page,pageSize,readBlock,source:"chain"}`；Registry `nextProjectId` 枚举 ID，同一区块读取 Core 项目状态，再合并数据库标题；默认每页 10 条 |
+| `GET /projects?address=&role=&status=&page=1&pageSize=10&refresh=1` | 公开摘要 | `{items,total,page,pageSize,readBlock,source,stale,summary}`；10 秒内复用数据库公开快照，过期后同一区块读取 Core 项目状态并更新快照，再合并数据库标题；`refresh=1` 强制读取链上，默认每页 10 条 |
 | `GET /projects/{projectId}` | 公开摘要 | 当前项目和阶段状态、`readBlock`；本人 credit 由前端直接读 Core |
 | `GET /projects/{projectId}/metadata` | 项目三方登录 | 私有项目说明与公开标题 |
 | `PUT /projects/{projectId}/metadata` | Client 登录 | `{title,description}`；标题 ≤120 字符，说明 ≤2000；链上项目存在后方可保存；重复 PUT 覆盖展示字段 |
-| `POST /content` | 项目当事方登录 | `{projectId,kind,milestoneIndex,caseId?,body,txHash}`；核对六确认后的交易事件及原文哈希，保存不可修改记录 |
+| `POST /content` | 项目当事方登录 | `{projectId,kind,milestoneIndex,caseId?,body,txHash}`；交易成功后核对事件及原文哈希，保存不可修改记录 |
 | `GET /content?projectId=` | 项目三方登录 | 该项目已核对的正文、哈希、交易哈希与区块 |
-| `GET /projects/{projectId}/events`、`GET /transactions`、`GET /analytics/summary` | 计划中 | 活动记录、Gas 和统计；待事件历史表实现后提供 |
+| `GET /transactions?projectId=&beforeId=&pageSize=20&refresh=1` | 公开 | 返回 `{items,nextBeforeId,readBlock,checkedAt,stale,source:"database"}`；从数据库按事件 ID 倒序翻页，默认 20 条、最多 50 条。首次请求从部署区块分段回填，之后每 20 秒最多补齐一次新增区块；`refresh=1` 立即检查。RPC 暂不可用时返回已保存历史并标记 `stale`，首次回填失败则返回 503 |
+| `GET /projects/{projectId}/events?beforeId=&pageSize=20&refresh=1` | 公开 | 同上，只返回该项目事件；举证事件通过链上案件 ID 对应项目 |
+| `GET /analytics/summary?refresh=1` | 公开 | 与公开项目列表共用 10 秒快照，返回项目状态数量、已注资总额、未结算额、已分配额、`readBlock`、`source`、`stale`；不从当前状态推断历史事件数量 |
 | `GET /health` | 公开 | 数据库、RPC 状态、链 ID、读取区块和链上项目数 |
 
-`POST /content` 的 `kind` 为 `WORK`、`REVISION_REASON` 或 `EVIDENCE`。正文最多 1000 字符，前后端均对原始 UTF-8 字节计算 keccak256，不做 trim、换行替换或 Unicode 正规化。前端先发相应链上交易，再等待六个后续区块；后端核对 receipt 的成功状态、发送者、Core 或 Manager 的具体事件、项目/阶段/案件 ID 与正文哈希，才写入一条不可修改的 `content_records`。没有待锚定队列。原文只向项目三方的签名会话返回；交易成功但正文保存失败时，用户可以用同一交易哈希和原文重试。
+`POST /content` 的 `kind` 为 `WORK`、`REVISION_REASON` 或 `EVIDENCE`。正文最多 1000 字符，前后端均对原始 UTF-8 字节计算 keccak256，不做 trim、换行替换或 Unicode 正规化。前端先发相应链上交易，收到成功回执后立即调用接口；后端核对 receipt 的成功状态、发送者、Core 或 Manager 的具体事件、项目/阶段/案件 ID 与正文哈希，才写入一条不可修改的 `content_records`。没有待锚定队列。原文只向项目三方的签名会话返回；交易成功但正文保存失败时，用户可以用同一交易哈希和原文重试。
 
 元数据和文字接口先从 Core 当前状态读取项目与三方地址；`(chainId, coreAddress, projectId)` 对应数据库链下记录。钱包签名会话的地址必须与链上角色匹配，不能相信浏览器自报的身份。新建交易成功后即可保存标题和说明；若 API RPC 暂未看到交易区块，前端短时重试。计划中的争议率、退款率、结算时长和 Gas 指标须另行读取历史事件，不能从当前状态推断历史发生次数。
 
@@ -133,4 +135,4 @@ event DisputeResolved(uint256 indexed caseId, uint256 indexed projectId, uint8 i
 }
 ```
 
-当前私有接口的错误形式为 `{ "error": { "message": "..." } }`。校验失败用 400、未登录 401、无权 403、资源不存在 404、交易尚未成功用 409、交易未达六确认用 425、RPC 暂不可用用 503。链上状态由 API 的合约只读调用决定；正文写入只核对已确认交易，不改变资金状态。统一错误码与活动历史接口仍是后续工作。
+当前私有接口的错误形式为 `{ "error": { "message": "..." } }`。校验失败用 400、未登录 401、无权 403、资源不存在 404、交易尚未成功用 409、RPC 暂不可用用 503。链上状态由 API 的合约只读调用决定；正文写入只核对已成功上链的交易，不改变资金状态。统一错误码仍是后续工作。

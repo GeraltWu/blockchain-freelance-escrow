@@ -20,9 +20,11 @@ def create_app(config_class=Config):
     from .routes.projects import bp as projects_bp
     from .auth import bp as auth_bp
     from .routes.content import bp as content_bp
+    from .routes.activity import bp as activity_bp
     app.register_blueprint(projects_bp, url_prefix='/api')
     app.register_blueprint(auth_bp, url_prefix='/api')
     app.register_blueprint(content_bp, url_prefix='/api')
+    app.register_blueprint(activity_bp, url_prefix='/api')
 
     with app.app_context():
         db.create_all()

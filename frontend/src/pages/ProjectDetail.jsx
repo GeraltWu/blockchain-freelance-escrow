@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Card, Center, Group, Modal, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Card, Center, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconArrowLeft, IconExternalLink, IconRefresh } from '@tabler/icons-react'
 import { formatEther } from 'ethers'
@@ -136,8 +136,6 @@ export function ProjectDetail() {
     const pending = { address: address?.toLowerCase(), projectId, request, receipt }
     setContentSave({ ...pending, status: 'waiting', error: null })
     try {
-      const finalReceipt = await signer.provider.waitForTransaction(receipt.hash, 7)
-      if (!finalReceipt || finalReceipt.status !== 1) throw new Error('Transaction confirmation was lost')
       const record = await savePrivateContent({
         projectId: Number(projectId),
         milestoneIndex: request.milestoneIndex,
@@ -227,7 +225,8 @@ export function ProjectDetail() {
   const isArbitrator = Boolean(project && currentUser === project.arbitrator.toLowerCase())
   const privateData = privateState?.projectId === projectId && privateState.address === currentUser ? privateState : null
   const currentContentSave = contentSave?.projectId === projectId && contentSave.address === currentUser ? contentSave : null
-  const canAccept = isFreelancer && project.status === 'CREATED'
+  const deadlinePassed = nowMs != null && project?.deadline && nowMs > new Date(project.deadline).getTime()
+  const canAccept = isFreelancer && project.status === 'CREATED' && !deadlinePassed
   const canCancel = isClient && ['CREATED', 'ACCEPTED'].includes(project.status)
   const canFund = isClient && project.status === 'ACCEPTED' && nowMs != null && new Date(project.deadline).getTime() >= nowMs
   const creditWei = credit?.address?.toLowerCase() === currentUser && credit?.projectId === projectId && chainId === TARGET_CHAIN_ID ? credit.value : null
@@ -237,12 +236,15 @@ export function ProjectDetail() {
   const confirmTitle = confirmRequest && ({ fund: 'Confirm deposit', cancel: 'Cancel project?', approve: 'Approve payment?', refund: 'Refund expired milestone?', withdraw: 'Withdraw credit?', dispute: 'Raise dispute?' })[confirmRequest.action]
   const confirmAmount = confirmRequest?.action === 'fund' ? project?.totalWei : confirmRequest?.action === 'withdraw' ? creditWei : confirmRequest?.amountWei
   return (
-    <Stack gap="lg">
+    <Stack gap="md">
       <Group justify="space-between" gap="sm">
         <Anchor component={Link} to="/projects" size="sm" w="fit-content">
           <Group gap={4}><IconArrowLeft size={16} />Projects</Group>
         </Anchor>
-        <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={() => setRefreshKey((key) => key + 1)}>Refresh</Button>
+        <Group gap="xs">
+          <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={() => setRefreshKey((key) => key + 1)}>Refresh</Button>
+          <Button component={Link} to={`/activity?projectId=${projectId}`} size="xs" variant="light">History</Button>
+        </Group>
       </Group>
       {loading && !liveProject ? (
         <Stack gap="sm"><Skeleton height={100} /><Skeleton height={160} /></Stack>
@@ -254,8 +256,9 @@ export function ProjectDetail() {
         <>
           <Text size="xs" c="dimmed">Read from Sepolia block {project.readBlock}</Text>
           {liveProject && <Alert color="blue" title="Latest on-chain state">This project reflects the successful transaction receipt while the app RPC refreshes. A chain reorganization could change this state.</Alert>}
-          <Card withBorder p="md">
-            <Stack gap="md">
+          {isFreelancer && project.status === 'CREATED' && deadlinePassed && <Alert color="yellow">The deadline has passed. Accepting now would not allow the client to fund this project.</Alert>}
+          <Card withBorder p="sm">
+            <Stack gap="xs">
               <Group justify="space-between" align="flex-start" wrap="nowrap">
                 <div>
                   <Text size="xs" c="dimmed">Project #{project.projectId}</Text>
@@ -263,23 +266,20 @@ export function ProjectDetail() {
                 </div>
                 <StatusBadge status={project.status} />
               </Group>
-              <div>
-                <Text size="xs" c="dimmed">Total escrow</Text>
-                <Mono size="xl" fw={700}>{formatEth(project.totalWei)} ETH</Mono>
-              </div>
-              <Group gap="xl" wrap="wrap">
-                <div><Text size="xs" c="dimmed">Unresolved</Text><Mono size="sm">{formatEth(project.unresolvedWei)} ETH</Mono></div>
-                <div><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{project.deadline ? new Date(project.deadline).toLocaleString() : '—'}</Text></div>
-                {(isClient || isFreelancer) && creditWei != null && <div><Text size="xs" c="dimmed">Your withdrawable credit</Text><Mono size="sm">{formatEth(creditWei)} ETH</Mono></div>}
-              </Group>
-              <Stack gap={4}>
-                <Group gap="xs"><Text size="sm" w={76}>Client</Text><AddressText address={project.client} chainId={project.chainId} /></Group>
-                <Group gap="xs"><Text size="sm" w={76}>Freelancer</Text><AddressText address={project.freelancer} chainId={project.chainId} /></Group>
-                <Group gap="xs"><Text size="sm" w={76}>Arbitrator</Text><AddressText address={project.arbitrator} chainId={project.chainId} /></Group>
+              <SimpleGrid cols={2} spacing="xs" verticalSpacing="xs">
+                <Stack gap={1}><Text size="xs" c="dimmed">Total escrow</Text><Mono size="lg" fw={700}>{formatEth(project.totalWei)} ETH</Mono></Stack>
+                <Stack gap={1}><Text size="xs" c="dimmed">Unresolved</Text><Mono size="sm">{formatEth(project.unresolvedWei)} ETH</Mono></Stack>
+                <Stack gap={1}><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{project.deadline ? new Date(project.deadline).toLocaleString() : '—'}</Text></Stack>
+                {(isClient || isFreelancer) && creditWei != null && <Stack gap={1}><Text size="xs" c="dimmed">Withdrawable credit</Text><Mono size="sm">{formatEth(creditWei)} ETH</Mono></Stack>}
+              </SimpleGrid>
+              <Stack gap={0} pt={4} style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
+                <Group gap="xs" mih={32}><Text size="sm" w={76}>Client</Text><AddressText address={project.client} chainId={project.chainId} /></Group>
+                <Group gap="xs" mih={32}><Text size="sm" w={76}>Freelancer</Text><AddressText address={project.freelancer} chainId={project.chainId} /></Group>
+                <Group gap="xs" mih={32}><Text size="sm" w={76}>Arbitrator</Text><AddressText address={project.arbitrator} chainId={project.chainId} /></Group>
               </Stack>
             </Stack>
           </Card>
-          {(isClient || isFreelancer || isArbitrator) && <Card withBorder p="md"><Stack gap="sm">
+          {(isClient || isFreelancer || isArbitrator) && <Card withBorder p="sm"><Stack gap="xs">
             <Title order={2} size="h4">Project details and private text</Title>
             {!privateData && <Button w="fit-content" variant="light" loading={privateLoading} onClick={loadPrivateData}>Unlock with wallet</Button>}
             {privateData && isClient && <>
@@ -292,8 +292,8 @@ export function ProjectDetail() {
             {privateError && <Alert color="red">{privateError}</Alert>}
           </Stack></Card>}
           {hasAction && (
-            <Card withBorder p="md">
-              <Stack gap="sm">
+            <Card withBorder p="sm">
+              <Stack gap="xs">
                 <Title order={2} size="h4">Project actions</Title>
                 {!coreAddress() && <Alert color="yellow">Escrow transactions are unavailable until the deployed EscrowCore address is configured.</Alert>}
                 {coreAddress() && chainId !== TARGET_CHAIN_ID && <Button variant="light" w="fit-content" onClick={() => switchToSepolia().catch((failure) => setActionError(failure?.message || 'Could not switch network'))}>Switch to Sepolia</Button>}
@@ -321,15 +321,15 @@ export function ProjectDetail() {
               </Stack>
             </Alert>
           )}
-          {currentContentSave?.status === 'waiting' && <Alert color="blue" title="Saving original text">Waiting for six confirmed blocks, then the app will verify the event and save the text. Keep this page open and retain a copy.</Alert>}
+          {currentContentSave?.status === 'waiting' && <Alert color="blue" title="Saving original text">Verifying the confirmed transaction and saving the text. Keep this page open and retain a copy until it says saved.</Alert>}
           {currentContentSave?.status === 'failed' && <Alert color="yellow" title="Transaction succeeded; text was not saved"><Stack align="flex-start" gap="xs"><Text size="sm">{currentContentSave.error}</Text><Button size="xs" variant="light" onClick={() => persistConfirmedText(currentContentSave.request, currentContentSave.receipt)}>Retry saving text</Button></Stack></Alert>}
           {currentContentSave?.status === 'saved' && <Alert color="green" title="Original text saved">Project participants can unlock and read the verified text.</Alert>}
           <div>
-            <Title order={2} size="h3" mb="sm">Milestones</Title>
+            <Title order={2} size="h3" mb="xs">Milestones</Title>
             {project.milestones.length === 0 ? (
               <Center py="xl"><Text size="sm" c="dimmed">No milestones were returned by Sepolia.</Text></Center>
             ) : (
-              <Stack gap="sm">
+              <Stack gap="xs">
                 {project.milestones.map((milestone) => <MilestoneCard
                   key={milestone.index}
                   project={project}

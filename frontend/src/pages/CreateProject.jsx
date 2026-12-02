@@ -167,7 +167,7 @@ export function CreateProject() {
   }
 
   return (
-    <Stack gap="lg" maw={720}>
+    <Stack gap="md" maw={720}>
       <Anchor component={Link} to="/projects" size="sm" w="fit-content"><Group gap={4}><IconArrowLeft size={16} />Projects</Group></Anchor>
       <div>
         <Title order={1} size="h2">Create project</Title>
@@ -205,9 +205,9 @@ export function CreateProject() {
             <Group justify="space-between" mb={6}><Text size="sm" fw={600}>Step {step + 1} of 3</Text><Text size="sm" c="dimmed">{STEP_LABELS[step]}</Text></Group>
             <Progress value={(step + 1) * 100 / 3} size="sm" />
           </div>
-          <Card withBorder p={{ base: 'md', sm: 'lg' }}>
+          <Card withBorder p={{ base: 'sm', sm: 'md' }}>
             {step === 0 && (
-              <Stack gap="md">
+              <Stack gap="sm">
                 <Title order={2} size="h4">Project and participants</Title>
                 <TextInput label="Project name" placeholder="e.g. Mobile app design" maxLength={120} value={title} onChange={(event) => setTitle(event.currentTarget.value)} required />
                 <Textarea label="Project description" description="Optional; only the three project participants can read it." minRows={3} maxLength={2000} value={description} onChange={(event) => setDescription(event.currentTarget.value)} />
@@ -218,12 +218,12 @@ export function CreateProject() {
               </Stack>
             )}
             {step === 1 && (
-              <Stack gap="md">
+              <Stack gap="sm">
                 <div><Title order={2} size="h4">Milestones</Title><Text size="sm" c="dimmed">Add up to 10 milestones. Each amount is paid in ETH.</Text></div>
                 {milestones.map((item, index) => (
                   <Card key={index} withBorder p="sm">
-                    <Stack gap="sm">
-                      <Group justify="space-between"><Text fw={600} size="sm">Milestone {index + 1}</Text><Button variant="subtle" color="red" size="xs" leftSection={<IconTrash size={15} />} disabled={milestones.length === 1} onClick={() => setMilestones((items) => items.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button></Group>
+                    <Stack gap="xs">
+                      <Group justify="space-between"><Text fw={600} size="sm">Milestone {index + 1}</Text><Button variant="light" color="red" size="xs" leftSection={<IconTrash size={15} />} disabled={milestones.length === 1} onClick={() => setMilestones((items) => items.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button></Group>
                       <TextInput label="Description" placeholder="Describe the deliverable" value={item.description} onChange={(event) => changeMilestone(index, 'description', event.currentTarget.value)} required />
                       <TextInput label="Amount (ETH)" inputMode="decimal" placeholder="0.1" value={item.amountEth} onChange={(event) => changeMilestone(index, 'amountEth', event.currentTarget.value)} required />
                     </Stack>
@@ -233,7 +233,7 @@ export function CreateProject() {
               </Stack>
             )}
             {step === 2 && (
-              <Stack gap="md">
+              <Stack gap="sm">
                 <Title order={2} size="h4">Review project</Title>
                 <Stack gap={4}><Text size="xs" c="dimmed">Project name</Text><Text size="sm">{title.trim()}</Text><Text size="xs" c="dimmed">Description (private)</Text><Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{description || 'None'}</Text><Text size="xs" c="dimmed">Client</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{address}</Text><Text size="xs" c="dimmed">Freelancer</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{freelancer}</Text><Text size="xs" c="dimmed">Arbitrator</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{arbitrator}</Text><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{new Date(deadline).toLocaleString()}</Text></Stack>
                 <Divider />

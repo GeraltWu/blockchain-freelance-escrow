@@ -39,7 +39,7 @@ function NetworkBadge() {
 
 export function HeaderBar() {
   return (
-    <Group h="100%" px={{ base: 'xs', sm: 'md' }} justify="space-between" wrap="nowrap">
+    <Group h="100%" pl={{ base: 'calc(var(--mantine-spacing-xs) + var(--mantine-spacing-md))', sm: 'md' }} pr={{ base: 'xs', sm: 'md' }} justify="space-between" wrap="nowrap">
       <Group gap={{ base: 4, sm: 'sm' }} wrap="nowrap">
         <ThemeIcon variant="gradient" gradient={{ from: 'blue', to: 'cyan' }} size={32} radius="md" visibleFrom="sm">
           <IconShieldLock size={18} stroke={1.5} />

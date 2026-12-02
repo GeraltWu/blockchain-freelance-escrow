@@ -26,7 +26,6 @@ EVENTS = {
     'EVIDENCE': {'0x99b1761a6da5d48dd6760d41fd0356d50d2bb2bc00576680c277c6c43456e825'},
 }
 CASE_ID_OF = '0xa83efef2'
-CONTENT_CONFIRMATIONS = 6
 
 
 def _error(message, status):
@@ -145,9 +144,6 @@ def save_content():
         if not receipt or int(receipt.get('status', '0x0'), 16) != 1:
             return _error('Transaction is not confirmed successfully', 409)
         block_number = int(receipt['blockNumber'], 16)
-        latest = int(rpc.call('eth_blockNumber', []), 16)
-        if latest - block_number < CONTENT_CONFIRMATIONS:
-            return _error('Wait for six blocks after the transaction before saving text', 425)
         if receipt.get('from', '').lower() != address:
             return _error('Transaction sender does not match the signed-in wallet', 403)
         content_hash = rpc.call('web3_sha3', ['0x' + body_bytes.hex()]).lower()

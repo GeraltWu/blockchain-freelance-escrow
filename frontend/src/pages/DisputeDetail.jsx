@@ -85,8 +85,6 @@ export function DisputeDetail() {
   async function persistEvidence(pending) {
     setContentSave({ ...pending, status: 'waiting', error: null })
     try {
-      const finalReceipt = await signer.provider.waitForTransaction(pending.receipt.hash, 7)
-      if (!finalReceipt || finalReceipt.status !== 1) throw new Error('Transaction confirmation was lost')
       const record = await savePrivateContent({
         projectId: Number(projectId), milestoneIndex: Number(milestoneIndex),
         caseId: Number(pending.caseId), kind: 'EVIDENCE', body: pending.body,
@@ -150,7 +148,7 @@ export function DisputeDetail() {
   const ready = Boolean(signer && chainId === TARGET_CHAIN_ID && managerAddress() && !pendingAction)
 
   return (
-    <Stack gap="lg" maw={760}>
+    <Stack gap="md" maw={760}>
       <Anchor component={Link} to={`/projects/${projectId}`} size="sm" w="fit-content"><Group gap={4}><IconArrowLeft size={16} />Project #{projectId}</Group></Anchor>
       <div><Title order={1} size="h2">Milestone dispute</Title><Text size="sm" c="dimmed" mt={4}>Milestone {Number(milestoneIndex) + 1} · Case details read directly from Sepolia.</Text></div>
       {!managerAddress() && <Alert color="yellow" title="Dispute contract unavailable">Configure the deployed DisputeManager address to view this case.</Alert>}
@@ -162,7 +160,7 @@ export function DisputeDetail() {
       {!loading && !error && !dispute && project && <Alert color="blue" title="No case found">The chain does not have a dispute case for this milestone yet.</Alert>}
       {provider && chainId === TARGET_CHAIN_ID && project && milestone && dispute && (
         <>
-          <Card withBorder p="md"><Stack gap="sm">
+          <Card withBorder p="sm"><Stack gap="xs">
             <Group justify="space-between" align="flex-start"><div><Text size="xs" c="dimmed">Case #{dispute.caseId}</Text><Title order={2} size="h4">{milestone.description}</Title></div><Text fw={700} c={dispute.status === 'OPEN' ? 'orange' : 'green'}>{dispute.status === 'OPEN' ? 'Open' : 'Resolved'}</Text></Group>
             <Text size="sm">Amount: <Mono>{formatEther(BigInt(milestone.amountWei))} ETH</Mono></Text>
             <Text size="sm">Evidence deadline: {new Date(deadlineMs).toLocaleString()}</Text>
@@ -170,11 +168,11 @@ export function DisputeDetail() {
             {dispute.status === 'RESOLVED' && <Alert color="green">Ruling: {dispute.payFreelancer ? 'credit the freelancer' : 'refund the client'}. The recipient can withdraw from the project page.</Alert>}
           </Stack></Card>
           <Stack gap="sm"><Title order={2} size="h4">Evidence hashes</Title>{(isClient || isFreelancer || isArbitrator) && !privateRecords && <Button variant="light" w="fit-content" loading={privateLoading} onClick={loadPrivateEvidence}>Unlock original text with wallet</Button>}<HashList label="Client" hashes={dispute.clientHashes} records={privateRecords} /><HashList label="Freelancer" hashes={dispute.freelancerHashes} records={privateRecords} /><Text size="xs" c="dimmed">Hashes are public on-chain. Original text is visible here only after the author saves it and a project participant unlocks it with a wallet signature.</Text>{privateError && <Alert color="red">{privateError}</Alert>}</Stack>
-          {canEvidence && <Card withBorder p="md"><Stack gap="sm"><Title order={2} size="h4">Submit evidence</Title><Textarea label="Your statement" description="1–1000 characters. The original text is hashed exactly as entered." minRows={4} maxLength={1000} value={content} onChange={(event) => setContent(event.currentTarget.value)} /><Alert color="yellow">Only the hash goes on-chain. After six confirmed blocks, the app will verify the event and privately save the text. Keep this page open and retain a copy until it says saved.</Alert><Group gap="xs"><Button variant="light" leftSection={<IconCopy size={15} />} disabled={!content || !navigator.clipboard} onClick={() => navigator.clipboard.writeText(content)}>Copy text</Button><Button loading={pendingAction === 'evidence'} disabled={!ready || !content} onClick={() => performAction('evidence')}>Submit evidence hash</Button></Group></Stack></Card>}
+          {canEvidence && <Card withBorder p="sm"><Stack gap="xs"><Title order={2} size="h4">Submit evidence</Title><Textarea label="Your statement" description="1–1000 characters. The original text is hashed exactly as entered." minRows={4} maxLength={1000} value={content} onChange={(event) => setContent(event.currentTarget.value)} /><Alert color="yellow">Only the hash goes on-chain. Once the transaction succeeds, the app verifies the event and privately saves the text. Keep a copy until it says saved.</Alert><Group gap="xs"><Button variant="light" leftSection={<IconCopy size={15} />} disabled={!content || !navigator.clipboard} onClick={() => navigator.clipboard.writeText(content)}>Copy text</Button><Button loading={pendingAction === 'evidence'} disabled={!ready || !content} onClick={() => performAction('evidence')}>Submit evidence hash</Button></Group></Stack></Card>}
           {(isClient || isFreelancer) && <RecoverContentForm projectId={projectId} milestoneIndex={milestoneIndex} caseId={dispute.caseId} kind="EVIDENCE" signer={signer} address={address} onSaved={() => loadPrivateEvidence()} />}
-          {isArbitrator && dispute.status === 'OPEN' && <Card withBorder p="md"><Stack gap="sm"><Title order={2} size="h4">Arbitrator decision</Title><Text size="sm" c="dimmed">Both parties must submit evidence, or the three-day evidence period must end. The selected party receives credit and withdraws separately.</Text><Group gap="xs"><Button disabled={!ready || !canResolve} onClick={() => setDecision('payFreelancer')}>Pay freelancer</Button><Button color="red" variant="light" disabled={!ready || !canResolve} onClick={() => setDecision('refundClient')}>Refund client</Button></Group>{!canResolve && <Text size="xs" c="dimmed">Waiting for both statements or the evidence deadline.</Text>}</Stack></Card>}
+          {isArbitrator && dispute.status === 'OPEN' && <Card withBorder p="sm"><Stack gap="xs"><Title order={2} size="h4">Arbitrator decision</Title><Text size="sm" c="dimmed">Both parties must submit evidence, or the three-day evidence period must end. The selected party receives credit and withdraws separately.</Text><Group gap="xs"><Button disabled={!ready || !canResolve} onClick={() => setDecision('payFreelancer')}>Pay freelancer</Button><Button color="red" variant="light" disabled={!ready || !canResolve} onClick={() => setDecision('refundClient')}>Refund client</Button></Group>{!canResolve && <Text size="xs" c="dimmed">Waiting for both statements or the evidence deadline.</Text>}</Stack></Card>}
           {transactionHash && <Alert color="green" title="Transaction submitted"><Anchor href={`${blockExplorerUrl(TARGET_CHAIN_ID)}/tx/${transactionHash}`} target="_blank" rel="noreferrer" size="sm">View transaction <IconExternalLink size={14} /></Anchor></Alert>}
-          {currentContentSave?.status === 'waiting' && <Alert color="blue" title="Saving original evidence">Waiting for six confirmed blocks, then the app will verify and save the text. Keep this page open.</Alert>}
+          {currentContentSave?.status === 'waiting' && <Alert color="blue" title="Saving original evidence">Verifying the confirmed transaction and saving the text. Keep this page open until it says saved.</Alert>}
           {currentContentSave?.status === 'failed' && <Alert color="yellow" title="Transaction succeeded; text was not saved"><Stack align="flex-start" gap="xs"><Text size="sm">{currentContentSave.error}</Text><Button size="xs" variant="light" onClick={() => persistEvidence(currentContentSave)}>Retry saving evidence</Button></Stack></Alert>}
           {currentContentSave?.status === 'saved' && <Alert color="green" title="Original evidence saved">Project participants can unlock and read it.</Alert>}
           <Button variant="light" leftSection={<IconRefresh size={16} />} w="fit-content" onClick={() => setRefreshKey((key) => key + 1)}>Refresh case</Button>

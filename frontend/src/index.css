@@ -20,8 +20,19 @@ body {
   outline-offset: 2px;
 }
 
-.address-text {
-  min-height: 28px;
+.chart-track {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--mantine-color-default-hover);
+}
+
+.chart-fill {
+  height: 100%;
+  border-radius: 999px;
 }
 
 /* Header network indicator. */

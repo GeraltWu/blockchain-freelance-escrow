@@ -1,4 +1,4 @@
-"""Project state comes from Sepolia on each request; only metadata is local."""
+"""Public project lists use a brief snapshot; details and roles use Sepolia."""
 
 from flask import Blueprint, current_app, jsonify, request
 
@@ -6,6 +6,7 @@ from ..auth import wallet_address
 from ..chain_reader import ChainReader, TransientRpcError
 from ..extensions import db
 from ..models import ProjectMetadata
+from ..public_state import public_projects, summarize_projects
 from ..utils.validators import is_valid_address
 
 
@@ -86,10 +87,11 @@ def list_projects():
     if page is None or page_size is None or page_size > 50:
         return _error('page and pageSize must be positive integers; pageSize must be at most 50')
 
-    reader = ChainReader(current_app.config)
+    projects, read_block, cached, stale = public_projects(current_app.config, force=request.args.get('refresh') == '1')
     titles = _metadata_map()
     matches = []
-    for project in reader.projects(range(reader.project_count, 0, -1)):
+    for original in reversed(projects):
+        project = original.copy()
         project_id = project['projectId']
         if address:
             normalized = address.lower()
@@ -105,8 +107,9 @@ def list_projects():
     start = (page - 1) * page_size
     return jsonify({
         'items': matches[start:start + page_size], 'total': len(matches),
-        'page': page, 'pageSize': page_size, 'readBlock': reader.block_number,
-        'source': 'chain',
+        'page': page, 'pageSize': page_size, 'readBlock': read_block,
+        'source': 'database' if cached else 'chain', 'stale': stale,
+        'summary': summarize_projects(projects, read_block),
     })
 
 

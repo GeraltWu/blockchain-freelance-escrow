@@ -24,7 +24,7 @@ export function AddressText({ address, chainId, size = 'sm' }) {
         target="_blank"
         rel="noreferrer"
         c="dimmed"
-        underline="hover"
+        underline="always"
         size={size}
         onClick={(e) => e.stopPropagation()}
       >
@@ -35,8 +35,7 @@ export function AddressText({ address, chainId, size = 'sm' }) {
       <ActionIcon
         variant="subtle"
         color="gray"
-        size="sm"
-        className="mobile-touch-target"
+        size={32}
         onClick={copy}
         aria-label="Copy full address"
       >

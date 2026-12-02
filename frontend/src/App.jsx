@@ -8,6 +8,7 @@ const Projects = lazy(() => import('./pages/Projects.jsx').then((module) => ({ d
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail.jsx').then((module) => ({ default: module.ProjectDetail })))
 const CreateProject = lazy(() => import('./pages/CreateProject.jsx').then((module) => ({ default: module.CreateProject })))
 const DisputeDetail = lazy(() => import('./pages/DisputeDetail.jsx').then((module) => ({ default: module.DisputeDetail })))
+const Activity = lazy(() => import('./pages/Activity.jsx').then((module) => ({ default: module.Activity })))
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="projects/:projectId" element={<ProjectDetail />} />
         <Route path="projects/:projectId/milestones/:milestoneIndex/dispute" element={<DisputeDetail />} />
         <Route path="create" element={<CreateProject />} />
+        <Route path="activity" element={<Activity />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

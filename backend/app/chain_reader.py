@@ -1,6 +1,7 @@
 """Read current Sepolia project state directly; no background index is needed."""
 
 import json
+import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -17,6 +18,10 @@ GET_MILESTONE = '0x056da8df'
 
 class TransientRpcError(RuntimeError):
     """A temporary provider or network failure."""
+
+
+class RateLimitRpcError(TransientRpcError):
+    """The RPC provider is throttling read requests."""
 
 
 class JsonRpc:
@@ -37,7 +42,7 @@ class JsonRpc:
                 message = json.load(error).get('error', {}).get('message')
             except (ValueError, AttributeError):
                 message = None
-            error_type = TransientRpcError if error.code == 429 or error.code >= 500 else RuntimeError
+            error_type = RateLimitRpcError if error.code == 429 else TransientRpcError if error.code >= 500 else RuntimeError
             raise error_type(f'{label} failed: {message or f"HTTP {error.code}"}') from None
         except (URLError, TimeoutError, OSError) as error:
             raise TransientRpcError(f'{label} temporarily unavailable: {error.reason if isinstance(error, URLError) else error}') from None
@@ -49,7 +54,8 @@ class JsonRpc:
             raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
         if payload.get('error'):
             message = payload['error'].get('message', 'RPC error')
-            error_type = TransientRpcError if payload['error'].get('code') in (-32005, -32603) else RuntimeError
+            code = payload['error'].get('code')
+            error_type = RateLimitRpcError if code in (429, -32005) else TransientRpcError if code == -32603 else RuntimeError
             raise error_type(f'{label} failed: {message}')
         if 'result' not in payload:
             raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
@@ -58,11 +64,17 @@ class JsonRpc:
     def call(self, method, params):
         self.request_id += 1
         request_id = self.request_id
-        payload = self._post({
-            'jsonrpc': '2.0', 'id': request_id,
-            'method': method, 'params': params,
-        }, method)
-        return self._result(payload, request_id, method)
+        for attempt in range(3):
+            try:
+                payload = self._post({
+                    'jsonrpc': '2.0', 'id': request_id,
+                    'method': method, 'params': params,
+                }, method)
+                return self._result(payload, request_id, method)
+            except RateLimitRpcError:
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt * 2)
 
     def batch(self, calls):
         if not calls:
@@ -74,11 +86,17 @@ class JsonRpc:
                 'jsonrpc': '2.0', 'id': self.request_id,
                 'method': method, 'params': params,
             })
-        responses = self._post(requests, 'RPC batch')
-        if not isinstance(responses, list) or len(responses) != len(requests):
-            raise RuntimeError('RPC batch returned an invalid response')
-        by_id = {item.get('id'): item for item in responses if isinstance(item, dict)}
-        return [self._result(by_id.get(item['id']), item['id'], item['method']) for item in requests]
+        for attempt in range(3):
+            try:
+                responses = self._post(requests, 'RPC batch')
+                if not isinstance(responses, list) or len(responses) != len(requests):
+                    raise RuntimeError('RPC batch returned an invalid response')
+                by_id = {item.get('id'): item for item in responses if isinstance(item, dict)}
+                return [self._result(by_id.get(item['id']), item['id'], item['method']) for item in requests]
+            except RateLimitRpcError:
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt * 2)
 
 
 def _bytes_result(hex_value):
