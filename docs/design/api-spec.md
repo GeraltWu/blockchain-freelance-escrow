@@ -1,6 +1,6 @@
 # 自由职业里程碑托管平台接口规格
 
-本文件是接口编码契约。链上业务函数共有 13 类；内部函数、部署初始化和只读调用不计入课程要求的交易类型。合约实现以 Solidity `^0.8.20` 为起点，固定编译器版本、优化设置并记录测试结果。
+本文件是接口编码契约。链上业务函数共有 14 类；内部函数、部署初始化和只读调用不计入课程要求的交易类型。合约实现以 Solidity `^0.8.20` 为起点，固定编译器版本、优化设置并记录测试结果。
 
 ## 合约部署与公共类型
 
@@ -40,12 +40,13 @@ interface IEscrowCore {
 interface IDisputeManager {
     function submitEvidence(uint256 caseId, bytes32 evidenceHash) external;
     function resolveDispute(uint256 caseId, bool payFreelancer) external;
+    function resolveTimedOutDispute(uint256 caseId) external;
     function getCase(uint256 caseId) external view returns (Case memory);
     function evidenceCount(uint256 caseId, address user) external view returns (uint256);
 }
 ```
 
-`ProjectRegistry.createProject` 是唯一用户可调用的创建入口；它调用仅对 Registry 开放的 Core `registerProject(projectId, client, freelancer, arbitrator, deadline, descriptions, amountsWei)`。Core `raiseDispute` 调用仅对 Core 开放的 Manager `openCase(projectId, milestoneIndex, opener)`；Manager `resolveDispute` 调用仅对 Manager 开放的 Core `applyRuling(projectId, milestoneIndex, payFreelancer)`。这三项内部跨合约函数不可由普通钱包直接调用。调用任何一步失败，整笔交易回滚。
+`ProjectRegistry.createProject` 是唯一用户可调用的创建入口；它调用仅对 Registry 开放的 Core `registerProject(projectId, client, freelancer, arbitrator, deadline, descriptions, amountsWei)`。Core `raiseDispute` 调用仅对 Core 开放的 Manager `openCase(projectId, milestoneIndex, opener)`；Manager `resolveDispute` 调用 Core `applyRuling(projectId, milestoneIndex, payFreelancer)`；Manager `resolveTimedOutDispute` 调用 Core `applyTimeoutSplit(projectId, milestoneIndex)`。这些内部跨合约函数不可由普通钱包直接调用。调用任何一步失败，整笔交易回滚。
 
 ## 业务交易清单
 
@@ -64,8 +65,9 @@ interface IDisputeManager {
 | 11 `resolveDispute` | Arbitrator | 案件 OPEN；双方各至少一条证据或举证期结束；指定仲裁者才可调用 | `DisputeResolved(caseId, projectId, index, payFreelancer, amountWei)` |
 | 12 `refundExpiredMilestone` | Client | 项目已注资、超过期限、阶段仍为 PENDING | `MilestoneRefunded(projectId, index, amountWei)` |
 | 13 `withdraw` | Client 或 Freelancer | 本项目本人 credit 大于零；先清零再转账 | `Withdrawal(projectId, recipient, amountWei)` |
+| 14 `resolveTimedOutDispute` | Client 或 Freelancer | 案件 OPEN，当前时间不早于举证截止后七天 | `DisputeTimedOut(caseId, projectId, index, clientWei, freelancerWei)` |
 
-实际共有 **13 类**业务交易；`resolveDispute` 的两种结果不拆算。部署时须用自动测试至少各执行一次，并输出交易哈希与 Gas 用量表。
+实际共有 **14 类**业务交易；`resolveDispute` 的两种结果不拆算。超时结算将阶段金额平分，奇数 wei 的余数给 Client。部署时须用自动测试至少各执行一次，并输出交易哈希与 Gas 用量表。
 
 事件由对应合约发出，参数类型与顺序固定如下。`projectId`、`caseId` 和 `milestoneIndex` 在适用事件中标记为 `indexed`，便于按交易回执核对；一个事件至多有三个 indexed 字段。
 
@@ -86,6 +88,7 @@ event Withdrawal(uint256 indexed projectId, address indexed recipient, uint256 a
 event DisputeOpened(uint256 indexed caseId, uint256 indexed projectId, uint8 indexed milestoneIndex, address opener, uint64 evidenceDeadline);
 event EvidenceSubmitted(uint256 indexed caseId, address indexed submitter, bytes32 evidenceHash);
 event DisputeResolved(uint256 indexed caseId, uint256 indexed projectId, uint8 indexed milestoneIndex, bool payFreelancer, uint256 amountWei);
+event DisputeTimedOut(uint256 indexed caseId, uint256 indexed projectId, uint8 indexed milestoneIndex, uint256 clientWei, uint256 freelancerWei);
 ```
 
 合约测试按每行至少覆盖成功、错误角色、错误状态和重复调用；另测 `createProject` 的 0/11 个阶段、金额不匹配、超时边界（恰好截止秒与下一秒）、修订次数、双方提前举证裁决、只有一方举证时等待期限、提现失败回滚和恶意接收合约重入。每个资金动作后验证 `accountedWei` 与链上余额约束，并记录部署、创建、注资、审批、争议和提现的 Gas 差异。

@@ -10,7 +10,7 @@ contract EscrowCore {
     uint64 public constant REVIEW_PERIOD = 7 days;
 
     enum ProjectStatus { CREATED, ACCEPTED, FUNDED, COMPLETED, CANCELLED }
-    enum MilestoneStatus { PENDING, SUBMITTED, REVISION_REQUESTED, DISPUTED, RELEASED, REFUNDED }
+    enum MilestoneStatus { PENDING, SUBMITTED, REVISION_REQUESTED, DISPUTED, RELEASED, REFUNDED, SPLIT }
 
     struct Project {
         address client;
@@ -190,6 +190,21 @@ contract EscrowCore {
         );
     }
 
+    function applyTimeoutSplit(uint256 projectId, uint8 milestoneIndex) external returns (uint256 clientWei, uint256 freelancerWei) {
+        require(msg.sender == manager, "Only manager");
+        Project storage project = _fundedProject(projectId);
+        Milestone storage milestone = _milestone(projectId, milestoneIndex);
+        require(milestone.status == MilestoneStatus.DISPUTED && caseForMilestone[projectId][milestoneIndex] != 0, "No open dispute");
+        freelancerWei = milestone.amountWei / 2;
+        clientWei = milestone.amountWei - freelancerWei;
+        milestone.status = MilestoneStatus.SPLIT;
+        milestone.resolvedAt = uint64(block.timestamp);
+        project.unresolvedWei -= milestone.amountWei;
+        credits[projectId][project.client] += clientWei;
+        credits[projectId][project.freelancer] += freelancerWei;
+        _completeIfResolved(projectId);
+    }
+
     function refundExpiredMilestone(uint256 projectId, uint8 milestoneIndex) external {
         Project storage project = _fundedProject(projectId);
         require(msg.sender == project.client, "Only client");
@@ -249,10 +264,15 @@ contract EscrowCore {
         project.unresolvedWei -= amountWei;
         credits[projectId][recipient] += amountWei;
 
+        _completeIfResolved(projectId);
+    }
+
+    function _completeIfResolved(uint256 projectId) private {
+        Project storage project = projects[projectId];
         bool allResolved = true;
         for (uint8 i; i < project.milestoneCount; ++i) {
             MilestoneStatus status = milestones[projectId][i].status;
-            if (status != MilestoneStatus.RELEASED && status != MilestoneStatus.REFUNDED) {
+            if (status != MilestoneStatus.RELEASED && status != MilestoneStatus.REFUNDED && status != MilestoneStatus.SPLIT) {
                 allResolved = false;
                 break;
             }

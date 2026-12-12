@@ -10,6 +10,7 @@ export const STATUS_COLORS = {
   RELEASED: 'green',
   COMPLETED: 'green',
   REFUNDED: 'dark',
+  SPLIT: 'violet',
   CANCELLED: 'dark',
   // 交易状态(data-model.md 2.3)
   CONFIRMED: 'green',

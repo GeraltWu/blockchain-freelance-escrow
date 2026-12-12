@@ -35,6 +35,35 @@
 				"type": "function"
 			},
 			{
+				"inputs": [
+					{
+						"internalType": "uint256",
+						"name": "projectId",
+						"type": "uint256"
+					},
+					{
+						"internalType": "uint8",
+						"name": "milestoneIndex",
+						"type": "uint8"
+					}
+				],
+				"name": "applyTimeoutSplit",
+				"outputs": [
+					{
+						"internalType": "uint256",
+						"name": "clientWei",
+						"type": "uint256"
+					},
+					{
+						"internalType": "uint256",
+						"name": "freelancerWei",
+						"type": "uint256"
+					}
+				],
+				"stateMutability": "nonpayable",
+				"type": "function"
+			},
+			{
 				"inputs": [],
 				"name": "manager",
 				"outputs": [
@@ -105,11 +134,11 @@
 	},
 	"sources": {
 		"DisputeManager.sol": {
-			"keccak256": "0xca62e94ec0978b25555338b57c3a91a517ef791345283a78c4402c7de7057a36",
+			"keccak256": "0xdded42de022a060fe34ac43beeb715b393f6139df515a0ef0fd8dbf989654f79",
 			"license": "MIT",
 			"urls": [
-				"bzz-raw://75033f32b5b5ea451e020ea0a7acfa10bd856d2127f2aeaf72c9f80551e00cfe",
-				"dweb:/ipfs/QmUkMDz5DjHQr8jbGj6mfytMnXu7nE73tgLGTm1TGCY5Sq"
+				"bzz-raw://4feaf4132ec15d9155ad43b68be4304842a5fafa732e818864445c24f2929fcc",
+				"dweb:/ipfs/QmS1LvT28nt3pEVLoSQr3E7ezJPa6nZ3JcP6MAVbby5ZwP"
 			]
 		}
 	},

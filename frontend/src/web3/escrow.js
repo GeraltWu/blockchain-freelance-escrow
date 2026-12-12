@@ -1,9 +1,10 @@
 import { Contract, getAddress, keccak256, toUtf8Bytes } from 'ethers'
 import coreAbi from './abi/EscrowCore.json'
 import { TARGET_CHAIN_ID } from './wallet.js'
+import { estimateContractGas } from './gas.js'
 
 const PROJECT_STATUSES = ['CREATED', 'ACCEPTED', 'FUNDED', 'COMPLETED', 'CANCELLED']
-const MILESTONE_STATUSES = ['PENDING', 'SUBMITTED', 'REVISION_REQUESTED', 'DISPUTED', 'RELEASED', 'REFUNDED']
+const MILESTONE_STATUSES = ['PENDING', 'SUBMITTED', 'REVISION_REQUESTED', 'DISPUTED', 'RELEASED', 'REFUNDED', 'SPLIT']
 const asDate = (seconds) => seconds ? new Date(Number(seconds) * 1000).toISOString() : null
 
 export function coreAddress() {
@@ -86,6 +87,27 @@ export async function sendProjectAction({ signer, projectId, action, totalWei, o
   else if (action === 'withdraw') transaction = await core.withdraw(projectId)
   else throw new Error('Unknown project action')
   return confirmedReceipt(transaction, onSubmitted)
+}
+
+export function estimateEscrowActionGas({ signer, projectId, milestoneIndex, action, totalWei, content }) {
+  const address = coreAddress()
+  if (!address) throw new Error('EscrowCore address is missing')
+  const hash = content ? keccak256(toUtf8Bytes(content)) : null
+  const calls = {
+    accept: ['acceptProject', [projectId]],
+    cancel: ['cancelUnfundedProject', [projectId]],
+    fund: ['fundEscrow', [projectId]],
+    withdraw: ['withdraw', [projectId]],
+    submit: ['submitMilestone', [projectId, milestoneIndex, hash]],
+    resubmit: ['resubmitMilestone', [projectId, milestoneIndex, hash]],
+    revise: ['requestRevision', [projectId, milestoneIndex, hash]],
+    approve: ['approveMilestone', [projectId, milestoneIndex]],
+    refund: ['refundExpiredMilestone', [projectId, milestoneIndex]],
+    dispute: ['raiseDispute', [projectId, milestoneIndex]],
+  }
+  const call = calls[action]
+  if (!call) throw new Error('Unknown escrow action')
+  return estimateContractGas(signer, address, coreAbi, call[0], call[1], action === 'fund' ? { value: BigInt(totalWei) } : undefined)
 }
 
 export async function sendMilestoneAction({ signer, projectId, milestoneIndex, action, content, onSubmitted }) {

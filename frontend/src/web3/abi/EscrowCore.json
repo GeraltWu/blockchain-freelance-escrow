@@ -54,6 +54,35 @@
         "type": "uint8"
       }
     ],
+    "name": "applyTimeoutSplit",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "clientWei",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "freelancerWei",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "projectId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "milestoneIndex",
+        "type": "uint8"
+      }
+    ],
     "name": "approveMilestone",
     "outputs": [],
     "stateMutability": "nonpayable",

@@ -38,6 +38,7 @@
 		"gasEstimates": null,
 		"methodIdentifiers": {
 			"applyRuling(uint256,uint8,bool)": "1f569f58",
+			"applyTimeoutSplit(uint256,uint8)": "dd3b1fcc",
 			"manager()": "481c6a75",
 			"participants(uint256)": "35c1d349"
 		}
@@ -66,6 +67,35 @@
 				{
 					"internalType": "uint256",
 					"name": "amountWei",
+					"type": "uint256"
+				}
+			],
+			"stateMutability": "nonpayable",
+			"type": "function"
+		},
+		{
+			"inputs": [
+				{
+					"internalType": "uint256",
+					"name": "projectId",
+					"type": "uint256"
+				},
+				{
+					"internalType": "uint8",
+					"name": "milestoneIndex",
+					"type": "uint8"
+				}
+			],
+			"name": "applyTimeoutSplit",
+			"outputs": [
+				{
+					"internalType": "uint256",
+					"name": "clientWei",
+					"type": "uint256"
+				},
+				{
+					"internalType": "uint256",
+					"name": "freelancerWei",
 					"type": "uint256"
 				}
 			],

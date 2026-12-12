@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Button,
   Card,
@@ -13,7 +14,7 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { IconAlertCircle, IconBriefcase, IconPlus, IconRefresh } from '@tabler/icons-react'
+import { IconAlertCircle, IconBriefcase, IconRefresh } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getProjects } from '../api/projects.js'
@@ -106,13 +107,13 @@ export function Projects() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start" gap="sm">
-        <div><Title order={1} size="h2">Projects</Title><Text size="sm" c="dimmed" mt={4}>Browse current escrow projects on Sepolia.</Text></div>
-        <Group gap="xs">
-          <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={refreshProjects}>Refresh</Button>
-          <Button component={Link} to="/create" leftSection={<IconPlus size={16} />}>Create</Button>
+      <Stack gap={4}>
+        <Group justify="space-between" gap="xs" wrap="nowrap">
+          <Title order={1} size="h2">Projects</Title>
+          <ActionIcon variant="light" size={36} loading={loading} aria-label="Refresh projects" title="Refresh projects" onClick={refreshProjects}><IconRefresh size={18} /></ActionIcon>
         </Group>
-      </Group>
+        <Text size="sm" c="dimmed">Browse current escrow projects on Sepolia.</Text>
+      </Stack>
 
       <Stack gap="xs">
         <Switch
@@ -122,7 +123,7 @@ export function Projects() {
           disabled={!address}
           onChange={(event) => changeMineOnly(event.currentTarget.checked)}
         />
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <SimpleGrid cols={2} spacing="xs">
           <Select
             label="Status"
             value={status}
@@ -145,7 +146,7 @@ export function Projects() {
         <Alert color="red" icon={<IconAlertCircle size={18} />} title="Projects are unavailable">
           <Stack gap="xs">
             <Text size="sm">{error.response?.data?.error?.message || error.message}</Text>
-            <Button variant="light" w="fit-content" leftSection={<IconRefresh size={16} />} onClick={refreshProjects}>Retry</Button>
+            <ActionIcon variant="light" size={36} aria-label="Retry loading projects" title="Retry loading projects" onClick={refreshProjects}><IconRefresh size={18} /></ActionIcon>
           </Stack>
         </Alert>
       )}

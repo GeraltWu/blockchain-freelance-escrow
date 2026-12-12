@@ -5,14 +5,16 @@ interface IEscrowRuling {
     function manager() external view returns (address);
     function participants(uint256 projectId) external view returns (address client, address freelancer, address arbitrator);
     function applyRuling(uint256 projectId, uint8 milestoneIndex, bool payFreelancer) external returns (uint256 amountWei);
+    function applyTimeoutSplit(uint256 projectId, uint8 milestoneIndex) external returns (uint256 clientWei, uint256 freelancerWei);
 }
 
 /// @notice Stores evidence hashes and lets the project's arbitrator decide a disputed milestone.
 contract DisputeManager {
     uint64 public constant EVIDENCE_PERIOD = 3 days;
+    uint64 public constant ARBITRATION_TIMEOUT = 7 days;
     uint8 public constant MAX_EVIDENCE_PER_PARTY = 3;
 
-    enum CaseStatus { OPEN, RESOLVED }
+    enum CaseStatus { OPEN, RESOLVED, TIMED_OUT }
 
     struct Case {
         uint256 projectId;
@@ -33,6 +35,7 @@ contract DisputeManager {
     event DisputeOpened(uint256 indexed caseId, uint256 indexed projectId, uint8 indexed milestoneIndex, address opener, uint64 evidenceDeadline);
     event EvidenceSubmitted(uint256 indexed caseId, address indexed submitter, bytes32 evidenceHash);
     event DisputeResolved(uint256 indexed caseId, uint256 indexed projectId, uint8 indexed milestoneIndex, bool payFreelancer, uint256 amountWei);
+    event DisputeTimedOut(uint256 indexed caseId, uint256 indexed projectId, uint8 indexed milestoneIndex, uint256 clientWei, uint256 freelancerWei);
 
     constructor() {
         deployer = msg.sender;
@@ -81,6 +84,17 @@ contract DisputeManager {
         disputeCase.payFreelancer = payFreelancer;
         uint256 amountWei = core.applyRuling(disputeCase.projectId, disputeCase.milestoneIndex, payFreelancer);
         emit DisputeResolved(caseId, disputeCase.projectId, disputeCase.milestoneIndex, payFreelancer, amountWei);
+    }
+
+    function resolveTimedOutDispute(uint256 caseId) external {
+        Case storage disputeCase = _existingCase(caseId);
+        require(disputeCase.status == CaseStatus.OPEN, "Case resolved");
+        (address client, address freelancer,) = core.participants(disputeCase.projectId);
+        require(msg.sender == client || msg.sender == freelancer, "Only parties");
+        require(block.timestamp >= uint256(disputeCase.evidenceDeadline) + ARBITRATION_TIMEOUT, "Arbitration period active");
+        disputeCase.status = CaseStatus.TIMED_OUT;
+        (uint256 clientWei, uint256 freelancerWei) = core.applyTimeoutSplit(disputeCase.projectId, disputeCase.milestoneIndex);
+        emit DisputeTimedOut(caseId, disputeCase.projectId, disputeCase.milestoneIndex, clientWei, freelancerWei);
     }
 
     function getCase(uint256 caseId) external view returns (Case memory) {

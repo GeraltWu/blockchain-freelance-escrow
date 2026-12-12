@@ -55,6 +55,7 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(project['totalWei'], '900')
         self.assertEqual(milestone['description'], 'Design')
         self.assertEqual(milestone['workHash'], '0x' + 'aa' * 32)
+        self.assertEqual(decode_milestone(MILESTONE_RESULT.replace(f'{1:064x}' + 'aa' * 32, f'{6:064x}' + 'aa' * 32))['status'], 'SPLIT')
 
     def test_reads_one_consistent_block_and_milestones(self):
         config = {

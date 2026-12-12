@@ -23,6 +23,7 @@ EVENTS = {
     '0x54f187c009b2d185f930a6b4b9cf9b17e06d7998cfa573e8bb70754f47cc2157': ('manager', 'DisputeOpened', [('caseId', 'uint'), ('projectId', 'uint'), ('milestoneIndex', 'uint')], [('opener', 'address'), ('evidenceDeadline', 'uint')]),
     '0x99b1761a6da5d48dd6760d41fd0356d50d2bb2bc00576680c277c6c43456e825': ('manager', 'EvidenceSubmitted', [('caseId', 'uint'), ('submitter', 'address')], [('evidenceHash', 'bytes32')]),
     '0xc3a5fda120acdb55d48be9ebd352f102a5d5ca5978e9851a754d060310029c95': ('manager', 'DisputeResolved', [('caseId', 'uint'), ('projectId', 'uint'), ('milestoneIndex', 'uint')], [('payFreelancer', 'bool'), ('amountWei', 'uint')]),
+    '0x7af6aca1decd90059c07119a9c531b10c5249a5101d6c46777c291bc45473cd7': ('manager', 'DisputeTimedOut', [('caseId', 'uint'), ('projectId', 'uint'), ('milestoneIndex', 'uint')], [('clientWei', 'uint'), ('freelancerWei', 'uint')]),
 }
 
 
@@ -79,7 +80,7 @@ class EventReader:
         self.from_block = config.get('HISTORY_FROM_BLOCK')
         if type(self.from_block) is not int or self.from_block < 0:
             raise ValueError('Set HISTORY_FROM_BLOCK to the Registry deployment block to read history')
-        self.chain = ChainReader(config, rpc=rpc or JsonRpc(config.get('HISTORY_RPC_URL') or 'https://ethereum-sepolia-rpc.publicnode.com'))
+        self.chain = ChainReader(config, rpc=rpc or JsonRpc(config.get('HISTORY_RPC_URL') or 'https://sepolia.gateway.tenderly.co'))
         self.addresses = {
             'registry': config['REGISTRY_ADDRESS'].lower(),
             'core': config['CORE_ADDRESS'].lower(),

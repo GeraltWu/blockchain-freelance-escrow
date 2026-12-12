@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { savePrivateContent } from '../api/privateContent.js'
 
 export function RecoverContentForm({ projectId, milestoneIndex, caseId, kind, signer, address, onSaved }) {
-  const [opened, setOpened] = useState(false)
   const [txHash, setTxHash] = useState('')
   const [body, setBody] = useState('')
   const [pending, setPending] = useState(false)
@@ -31,18 +30,16 @@ export function RecoverContentForm({ projectId, milestoneIndex, caseId, kind, si
   }
 
   return (
-    <Stack gap="xs">
-      <Button size="sm" variant="light" w="fit-content" onClick={() => setOpened((value) => !value)}>
-        {opened ? 'Close text recovery' : 'Save text from a past transaction'}
-      </Button>
-      {opened && <>
+    <details className="utility-details">
+      <summary>Save text from a past transaction</summary>
+      <Stack gap="xs" pt="xs">
         <Text size="xs" c="dimmed">Use the original text and the successful Sepolia transaction hash. This does not send another contract transaction.</Text>
         <TextInput label="Transaction hash" placeholder="0x…" value={txHash} onChange={(event) => setTxHash(event.currentTarget.value)} />
         <Textarea label="Exact original text" description="Spaces and line breaks must match the on-chain hash." minRows={3} maxLength={1000} value={body} onChange={(event) => setBody(event.currentTarget.value)} />
-        <Button size="sm" w="fit-content" loading={pending} disabled={!/^0x[0-9a-fA-F]{64}$/.test(txHash.trim()) || !body || !signer} onClick={submit}>Verify and save text</Button>
+        <Button size="sm" variant="default" w="fit-content" loading={pending} disabled={!/^0x[0-9a-fA-F]{64}$/.test(txHash.trim()) || !body || !signer} onClick={submit}>Verify and save text</Button>
         {error && <Alert color="red">{error}</Alert>}
         {saved && <Alert color="green">Original text saved for the project participants.</Alert>}
-      </>}
-    </Stack>
+      </Stack>
+    </details>
   )
 }

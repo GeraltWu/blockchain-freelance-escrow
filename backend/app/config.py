@@ -21,7 +21,7 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     TARGET_CHAIN_ID = 11155111
     RPC_URL = os.getenv('RPC_URL')
-    HISTORY_RPC_URL = os.getenv('HISTORY_RPC_URL', 'https://ethereum-sepolia-rpc.publicnode.com')
+    HISTORY_RPC_URL = os.getenv('HISTORY_RPC_URL') or 'https://sepolia.gateway.tenderly.co'
     REGISTRY_ADDRESS = os.getenv('REGISTRY_ADDRESS')
     CORE_ADDRESS = os.getenv('CORE_ADDRESS')
     MANAGER_ADDRESS = os.getenv('MANAGER_ADDRESS')

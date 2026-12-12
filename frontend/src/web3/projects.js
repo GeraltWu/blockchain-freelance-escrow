@@ -1,6 +1,7 @@
 import { Contract, getAddress } from 'ethers'
 import registryAbi from './abi/ProjectRegistry.json'
 import { TARGET_CHAIN_ID } from './wallet.js'
+import { estimateContractGas } from './gas.js'
 
 export function registryAddress() {
   const configured = import.meta.env.VITE_REGISTRY_ADDRESS
@@ -10,6 +11,12 @@ export function registryAddress() {
   } catch {
     return null
   }
+}
+
+export function estimateCreateProjectGas({ signer, freelancer, arbitrator, deadline, descriptions, amountsWei }) {
+  const address = registryAddress()
+  if (!address) throw new Error('ProjectRegistry address is missing')
+  return estimateContractGas(signer, address, registryAbi, 'createProject', [freelancer, arbitrator, deadline, descriptions, amountsWei])
 }
 
 export async function createProjectOnChain({ signer, freelancer, arbitrator, deadline, descriptions, amountsWei, onSubmitted }) {

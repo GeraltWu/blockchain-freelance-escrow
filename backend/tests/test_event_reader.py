@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from app.chain_reader import JsonRpc, RateLimitRpcError
-from app.event_reader import EventReader
+from app.event_reader import EventReader, decode_event
 
 
 REGISTRY = '0x' + '11' * 20
@@ -13,6 +13,7 @@ FREELANCER = '0x' + 'bb' * 20
 ARBITRATOR = '0x' + 'cc' * 20
 CREATED_TOPIC = '0x983f3e1f2e1d58521ac0d94f10cf5f3ee5018fe4240deb33d4f116b98832dec2'
 EVIDENCE_TOPIC = '0x99b1761a6da5d48dd6760d41fd0356d50d2bb2bc00576680c277c6c43456e825'
+TIMED_OUT_TOPIC = '0x7af6aca1decd90059c07119a9c531b10c5249a5101d6c46777c291bc45473cd7'
 
 
 def word(value):
@@ -64,6 +65,19 @@ class FakeRpc:
         return [self.call(method, params) for method, params in calls]
 
 class EventReaderTest(unittest.TestCase):
+    def test_decodes_timeout_split_amounts(self):
+        event = decode_event({
+            'address': MANAGER,
+            'topics': [TIMED_OUT_TOPIC, '0x' + word(2), '0x' + word(1), '0x' + word(0)],
+            'data': '0x' + word(51) + word(50),
+            'transactionHash': '0x' + '03' * 32,
+            'blockNumber': hex(105), 'transactionIndex': '0x0', 'logIndex': '0x0',
+        }, {'registry': REGISTRY, 'core': CORE, 'manager': MANAGER})
+        self.assertEqual(event['event'], 'DisputeTimedOut')
+        self.assertEqual(event['projectId'], 1)
+        self.assertEqual(event['clientWei'], '51')
+        self.assertEqual(event['freelancerWei'], '50')
+
     def test_rpc_batch_retries_provider_rate_limit(self):
         rpc = JsonRpc('https://rpc.invalid')
         rpc._post = Mock(side_effect=[

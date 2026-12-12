@@ -1,13 +1,15 @@
 import { Alert, Anchor, Button, Card, Divider, Group, Progress, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconArrowLeft, IconArrowRight, IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconArrowRight, IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react'
 import { formatEther, getAddress, isAddress, parseEther, toUtf8Bytes } from 'ethers'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { savePrivateMetadata } from '../api/privateContent.js'
+import { GasEstimate } from '../components/GasEstimate.jsx'
 import { getProjectById } from '../api/projects.js'
 import { useWallet } from '../hooks/useWallet.js'
-import { createProjectOnChain, registryAddress } from '../web3/projects.js'
+import { createProjectOnChain, estimateCreateProjectGas, registryAddress } from '../web3/projects.js'
+import { getArbitrationTimeout } from '../web3/disputes.js'
 import { blockExplorerUrl, switchToSepolia, TARGET_CHAIN_ID } from '../web3/wallet.js'
 
 const newMilestone = () => ({ description: '', amountEth: '' })
@@ -51,7 +53,7 @@ function totalWei(milestones) {
 }
 
 export function CreateProject() {
-  const { address, chainId, signer } = useWallet()
+  const { address, chainId, provider, signer } = useWallet()
   const [step, setStep] = useState(0)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -66,10 +68,17 @@ export function CreateProject() {
   const [available, setAvailable] = useState(false)
   const [lookupTimedOut, setLookupTimedOut] = useState(false)
   const [metadataState, setMetadataState] = useState({ status: 'idle', error: null })
+  const [arbitrationTimeout, setArbitrationTimeout] = useState(null)
   const configured = Boolean(registryAddress())
   const onTargetChain = chainId === TARGET_CHAIN_ID
   const participantError = validateParticipants({ title, description, address, freelancer, arbitrator, deadline })
   const milestoneError = validateMilestones(milestones)
+
+  useEffect(() => {
+    let active = true
+    if (provider && onTargetChain) getArbitrationTimeout(provider).then((seconds) => { if (active) setArbitrationTimeout(seconds) })
+    return () => { active = false }
+  }, [provider, onTargetChain])
 
   const saveCreatedMetadata = useCallback(async (project) => {
     if (!signer || address?.toLowerCase() !== project.clientAddress) {
@@ -168,7 +177,6 @@ export function CreateProject() {
 
   return (
     <Stack gap="md" maw={720}>
-      <Anchor component={Link} to="/projects" size="sm" w="fit-content"><Group gap={4}><IconArrowLeft size={16} />Projects</Group></Anchor>
       <div>
         <Title order={1} size="h2">Create project</Title>
         <Text size="sm" c="dimmed" mt={4}>Name the project, choose its people and deadline, then set milestone payments.</Text>
@@ -240,6 +248,13 @@ export function CreateProject() {
                 {milestones.map((item, index) => <Group key={index} justify="space-between" align="flex-start" wrap="nowrap"><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{index + 1}. {item.description.trim()}</Text><Text size="sm" fw={600} style={{ whiteSpace: 'nowrap' }}>{item.amountEth} ETH</Text></Group>)}
                 <Divider />
                 <Group justify="space-between"><Text fw={700}>Total escrow</Text><Text fw={700}>{formatEther(totalWei(milestones))} ETH</Text></Group>
+                <GasEstimate estimate={() => estimateCreateProjectGas({
+                  signer, freelancer: getAddress(freelancer), arbitrator: getAddress(arbitrator),
+                  deadline: Math.floor(new Date(deadline).getTime() / 1000),
+                  descriptions: milestones.map((item) => item.description.trim()),
+                  amountsWei: milestones.map((item) => parseEther(item.amountEth.trim())),
+                })} disabled={!signer || !onTargetChain || Boolean(participantError || milestoneError)} />
+                <Alert color="yellow" title="Choose an available arbitrator">Only this address can decide a dispute. {arbitrationTimeout == null ? 'The current contract has no timeout fallback; disputed funds can remain locked.' : 'If no ruling arrives seven days after the evidence deadline, either party can settle that milestone with a 50/50 split.'}</Alert>
                 <Text size="xs" c="dimmed">The name and private description are saved to the app database after the transaction succeeds; your wallet may ask for a gas-free sign-in. Creation records the milestone amounts. Funding is a separate transaction after the freelancer accepts. Choose an arbitrator who can act if a dispute occurs.</Text>
               </Stack>
             )}

@@ -19,8 +19,21 @@ export async function getPrivateContent(projectId, signer, address) {
 
 export async function savePrivateContent(payload, signer, address) {
   await ensureWalletLogin(signer, address)
-  const { data } = await api.post('/content', payload, { timeout: 30000 })
-  return data
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const { data } = await api.post('/content', payload, { timeout: 30000 })
+      return data
+    } catch (error) {
+      const status = error.response?.status
+      const temporary = [409, 429, 502, 503, 504].includes(status) ||
+        (!error.response && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code))
+      if (!temporary || attempt >= 2) throw error
+      if ((await signer.getAddress()).toLowerCase() !== address.toLowerCase()) {
+        throw new Error('Switch back to the submitting wallet to retry saving the original text', { cause: error })
+      }
+      await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 1500))
+    }
+  }
 }
 
 export async function getPrivateMetadata(projectId, signer, address) {

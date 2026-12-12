@@ -12,7 +12,7 @@ from .utils.serializers import utcnow
 
 SYNC_INTERVAL = timedelta(seconds=20)
 RESCAN_BLOCKS = 12
-SCAN_CHUNK_BLOCKS = 1000
+SCAN_CHUNK_BLOCKS = 5000
 _sync_lock = Lock()
 
 

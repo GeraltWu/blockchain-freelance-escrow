@@ -17,8 +17,8 @@
 
 ```solidity
 enum ProjectStatus { CREATED, ACCEPTED, FUNDED, COMPLETED, CANCELLED }
-enum MilestoneStatus { PENDING, SUBMITTED, REVISION_REQUESTED, DISPUTED, RELEASED, REFUNDED }
-enum CaseStatus { OPEN, RESOLVED }
+enum MilestoneStatus { PENDING, SUBMITTED, REVISION_REQUESTED, DISPUTED, RELEASED, REFUNDED, SPLIT }
+enum CaseStatus { OPEN, RESOLVED, TIMED_OUT }
 
 struct Project {
     address client;
@@ -55,7 +55,7 @@ struct Case {
 
 Core 保存 `projects[projectId]`、`milestones[projectId][index]`、`credits[projectId][address]`、`caseForMilestone[projectId][index]`。Manager 保存 `cases[caseId]`、`evidenceHashes[caseId][address]`。`caseForMilestone` 初值 0；开案后写入返回的非零 ID，防止重复开案。Registry 的 ID 与 Core 的项目登记必须在同一交易内完成。
 
-项目状态：`CREATED`、`ACCEPTED`、`FUNDED`、`COMPLETED`、`CANCELLED`。`CANCELLED` 只适用于未注资项目；所有阶段进入 `RELEASED` 或 `REFUNDED` 后项目成为 `COMPLETED`，即使还有待提现余额。阶段状态：`PENDING`、`SUBMITTED`、`REVISION_REQUESTED`、`DISPUTED`、`RELEASED`、`REFUNDED`。案件状态：`OPEN`、`RESOLVED`。
+项目状态：`CREATED`、`ACCEPTED`、`FUNDED`、`COMPLETED`、`CANCELLED`。`CANCELLED` 只适用于未注资项目；所有阶段进入 `RELEASED`、`REFUNDED` 或 `SPLIT` 后项目成为 `COMPLETED`，即使还有待提现余额。阶段状态：`PENDING`、`SUBMITTED`、`REVISION_REQUESTED`、`DISPUTED`、`RELEASED`、`REFUNDED`、`SPLIT`。案件状态：`OPEN`、`RESOLVED`、`TIMED_OUT`。
 
 ## 允许的状态转移
 
@@ -73,6 +73,7 @@ Core 保存 `projects[projectId]`、`milestones[projectId][index]`、`credits[pr
 | Milestone REVISION_REQUESTED | `raiseDispute` Freelancer | 不认可修订要求，可立即发起 | DISPUTED；Manager 开案 |
 | Case OPEN | `submitEvidence` Client/Freelancer | 举证截止之前；本人该案少于三条 | OPEN；只增加证据哈希记录 |
 | Case OPEN / Milestone DISPUTED | `resolveDispute` Arbitrator | 双方各至少提交一条证据，或举证截止后 | RESOLVED；阶段 RELEASED 或 REFUNDED；`unresolvedWei` 减额，给胜方同额 credit |
+| Case OPEN / Milestone DISPUTED | `resolveTimedOutDispute` Client/Freelancer | 当前时间不早于举证截止后七天；仲裁人仍未裁决 | TIMED_OUT；阶段 SPLIT；金额对半转入双方 credit，奇数 wei 的余数给 Client |
 | Milestone PENDING | `refundExpiredMilestone` Client | Project FUNDED；当前时间大于项目截止 | REFUNDED；`unresolvedWei` 减额，给 Client 同额 credit |
 | 任意已结算阶段 | `withdraw(projectId)` 收款人 | 本人 credit 大于 0 | 清零本人该项目 credit 并转出；阶段状态不变 |
 

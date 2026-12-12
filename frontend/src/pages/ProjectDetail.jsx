@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Card, Center, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Button, Card, Center, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconArrowLeft, IconExternalLink, IconRefresh } from '@tabler/icons-react'
 import { formatEther } from 'ethers'
@@ -7,12 +7,14 @@ import { Link, useParams } from 'react-router-dom'
 import { getProjectById } from '../api/projects.js'
 import { getPrivateContent, getPrivateMetadata, savePrivateContent, savePrivateMetadata } from '../api/privateContent.js'
 import { AddressText } from '../components/AddressText.jsx'
+import { GasEstimate } from '../components/GasEstimate.jsx'
 import { MilestoneCard } from '../components/MilestoneCard.jsx'
 import { Mono } from '../components/Mono.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { useWallet } from '../hooks/useWallet.js'
 import { formatEth } from '../utils/format.js'
-import { coreAddress, getCreditWei, getProjectAfterTransaction, sendMilestoneAction, sendProjectAction } from '../web3/escrow.js'
+import { coreAddress, estimateEscrowActionGas, getCreditWei, getProjectAfterTransaction, sendMilestoneAction, sendProjectAction } from '../web3/escrow.js'
+import { getArbitrationTimeout } from '../web3/disputes.js'
 import { blockExplorerUrl, switchToSepolia, TARGET_CHAIN_ID } from '../web3/wallet.js'
 
 export function ProjectDetail() {
@@ -34,9 +36,17 @@ export function ProjectDetail() {
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [metadataSaving, setMetadataSaving] = useState(false)
+  const [metadataEditing, setMetadataEditing] = useState(false)
   const [contentSave, setContentSave] = useState(null)
+  const [arbitrationTimeout, setArbitrationTimeout] = useState(null)
   const [nowMs, setNowMs] = useState(null)
   const [result, setResult] = useState({ loading: true, project: null, error: null })
+
+  useEffect(() => {
+    let active = true
+    if (provider && chainId === TARGET_CHAIN_ID) getArbitrationTimeout(provider).then((seconds) => { if (active) setArbitrationTimeout(seconds) })
+    return () => { active = false }
+  }, [provider, chainId])
 
   useEffect(() => {
     const update = () => setNowMs(Date.now())
@@ -123,6 +133,7 @@ export function ProjectDetail() {
     try {
       const metadata = await savePrivateMetadata(projectId, editTitle, editDescription, signer, address)
       setPrivateState((previous) => previous ? { ...previous, metadata } : previous)
+      setMetadataEditing(false)
       setRefreshKey((key) => key + 1)
       notifications.show({ title: 'Project details saved', message: 'The title is public; the description is available to project participants.', color: 'green' })
     } catch (failure) {
@@ -237,13 +248,13 @@ export function ProjectDetail() {
   const confirmAmount = confirmRequest?.action === 'fund' ? project?.totalWei : confirmRequest?.action === 'withdraw' ? creditWei : confirmRequest?.amountWei
   return (
     <Stack gap="md">
-      <Group justify="space-between" gap="sm">
+      <Group justify="space-between" gap="sm" wrap="nowrap">
         <Anchor component={Link} to="/projects" size="sm" w="fit-content">
           <Group gap={4}><IconArrowLeft size={16} />Projects</Group>
         </Anchor>
-        <Group gap="xs">
-          <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={() => setRefreshKey((key) => key + 1)}>Refresh</Button>
+        <Group gap="xs" wrap="nowrap">
           <Button component={Link} to={`/activity?projectId=${projectId}`} size="xs" variant="light">History</Button>
+          <ActionIcon variant="light" size={36} aria-label="Refresh project" title="Refresh project" onClick={() => { setRefreshKey((key) => key + 1); if (privateData) loadPrivateData() }}><IconRefresh size={18} /></ActionIcon>
         </Group>
       </Group>
       {loading && !liveProject ? (
@@ -280,15 +291,12 @@ export function ProjectDetail() {
             </Stack>
           </Card>
           {(isClient || isFreelancer || isArbitrator) && <Card withBorder p="sm"><Stack gap="xs">
-            <Title order={2} size="h4">Project details and private text</Title>
-            {!privateData && <Button w="fit-content" variant="light" loading={privateLoading} onClick={loadPrivateData}>Unlock with wallet</Button>}
-            {privateData && isClient && <>
-              <TextInput label="Public title" description="Shown in the project list; at most 120 characters." maxLength={120} value={editTitle} onChange={(event) => setEditTitle(event.currentTarget.value)} />
-              <Textarea label="Private description" description="Only the three project participants can read it; at most 2000 characters." minRows={3} maxLength={2000} value={editDescription} onChange={(event) => setEditDescription(event.currentTarget.value)} />
-              <Button w="fit-content" loading={metadataSaving} onClick={saveMetadata}>Save project details</Button>
-            </>}
-            {privateData && !isClient && <><Text size="xs" c="dimmed">Private description</Text><Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{privateData.metadata.description || 'No description yet.'}</Text></>}
-            {privateData && <Text size="xs" c="dimmed">Verified milestone text appears on the corresponding cards below.</Text>}
+            <Group justify="space-between" wrap="nowrap" gap="xs">
+              <Title order={2} size="h4">Private details</Title>
+              {privateData && isClient && <Button size="xs" variant="default" onClick={() => { setEditTitle(privateData.metadata.title || ''); setEditDescription(privateData.metadata.description || ''); setMetadataEditing(true) }}>Edit details</Button>}
+            </Group>
+            {!privateData && <><Text size="xs" c="dimmed">Unlock the description, work statements, and revision notes for this project.</Text><Button size="sm" w="fit-content" variant="default" loading={privateLoading} onClick={loadPrivateData}>Unlock with wallet</Button></>}
+            {privateData && <><Text size="xs" c="dimmed">Project description</Text><Text size="sm" className="original-text">{privateData.metadata.description || 'No description yet.'}</Text><Text size="xs" c="dimmed">Work statements and revision requests are shown with each milestone below.</Text></>}
             {privateError && <Alert color="red">{privateError}</Alert>}
           </Stack></Card>}
           {hasAction && (
@@ -300,8 +308,8 @@ export function ProjectDetail() {
                 <Group gap="sm">
                   {canAccept && <Button loading={pendingAction === 'accept'} disabled={!transactionsReady || Boolean(pendingAction)} onClick={() => startAction({ action: 'accept' })}>Accept project</Button>}
                   {canFund && <Button loading={pendingAction === 'fund'} disabled={!transactionsReady || Boolean(pendingAction)} onClick={() => startAction({ action: 'fund' })}>Fund escrow</Button>}
-                  {canCancel && <Button variant="light" color="red" loading={pendingAction === 'cancel'} disabled={!transactionsReady || Boolean(pendingAction)} onClick={() => startAction({ action: 'cancel' })}>Cancel unfunded project</Button>}
-                  {canWithdraw && <Button variant="light" loading={pendingAction === 'withdraw'} disabled={!transactionsReady || Boolean(pendingAction)} onClick={() => startAction({ action: 'withdraw' })}>Withdraw credit</Button>}
+                  {canCancel && <Button variant="outline" color="red" loading={pendingAction === 'cancel'} disabled={!transactionsReady || Boolean(pendingAction)} onClick={() => startAction({ action: 'cancel' })}>Cancel unfunded project</Button>}
+                  {canWithdraw && <Button loading={pendingAction === 'withdraw'} disabled={!transactionsReady || Boolean(pendingAction)} onClick={() => startAction({ action: 'withdraw' })}>Withdraw credit</Button>}
                 </Group>
                 {canFund && <Text size="xs" c="dimmed">Your wallet sends exactly the project total to EscrowCore.</Text>}
                 {confirmedBlock && !apiCaughtUp && !liveProject && <Text size="xs" c="dimmed">Reload the project from Sepolia before another action.</Text>}
@@ -350,6 +358,14 @@ export function ProjectDetail() {
           </div>
         </>
       ) : null}
+      <Modal opened={Boolean(metadataEditing && isClient && privateData)} onClose={() => setMetadataEditing(false)} title="Edit project details" centered>
+        <Stack gap="sm">
+          <TextInput label="Public title" description="Shown in the project list; at most 120 characters." maxLength={120} value={editTitle} onChange={(event) => setEditTitle(event.currentTarget.value)} />
+          <Textarea label="Private description" description="Only the three project participants can read it." minRows={4} maxLength={2000} value={editDescription} onChange={(event) => setEditDescription(event.currentTarget.value)} />
+          {privateError && <Alert color="red">{privateError}</Alert>}
+          <Group justify="flex-end"><Button variant="default" disabled={metadataSaving} onClick={() => setMetadataEditing(false)}>Cancel</Button><Button loading={metadataSaving} onClick={saveMetadata}>Save project details</Button></Group>
+        </Stack>
+      </Modal>
       <Modal opened={Boolean(confirmRequest)} onClose={() => setConfirmRequest(null)} title={confirmTitle || 'Confirm transaction'} centered>
         <Stack gap="md">
           <Text size="sm">{confirmRequest?.action === 'fund'
@@ -364,6 +380,8 @@ export function ProjectDetail() {
                     ? 'This will open a dispute case. The project arbitrator will decide this milestone after the evidence period or after both parties submit evidence.'
                   : 'This project has not been funded and will be cancelled.'}</Text>
           {confirmAmount != null && <Mono fw={700} style={{ overflowWrap: 'anywhere' }}>{formatEther(BigInt(confirmAmount))} ETH</Mono>}
+          {confirmRequest?.action === 'dispute' && <Alert color="yellow">The selected arbitrator decides the dispute. {arbitrationTimeout == null ? 'This deployed contract has no timeout fallback.' : 'If no ruling arrives seven days after the evidence deadline, either party can settle with a 50/50 split.'}</Alert>}
+          {confirmRequest && <GasEstimate key={`${confirmRequest.action}-${confirmRequest.milestoneIndex ?? ''}`} estimate={() => estimateEscrowActionGas({ signer, projectId, ...confirmRequest, totalWei: project.totalWei })} disabled={!transactionsReady} />}
           <Group justify="flex-end"><Button variant="default" onClick={() => setConfirmRequest(null)}>Back</Button><Button color={['cancel', 'refund'].includes(confirmRequest?.action) ? 'red' : 'blue'} onClick={() => { const selected = confirmRequest; setConfirmRequest(null); performAction(selected) }}>Confirm in wallet</Button></Group>
         </Stack>
       </Modal>
