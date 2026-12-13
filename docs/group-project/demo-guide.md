@@ -12,7 +12,7 @@
 
 十分钟大致分配为：约 70 秒交易等待，约两分钟不配口播的输入、切换与浏览，其余约七分钟用于边操作边讲。英文稿约 870 词，按每分钟约 120–130 词讲述；中文不必逐句按英文语速对应，可在显示金额、原文、状态和历史时留出读屏停顿。口播可以覆盖部分交易等待，节省的时间用来展示结果。
 
-如果某段比表格快，不必立即跳到下一段；可以让观众看清当前状态。若稍慢，压缩重复浏览、输入和返回首页的时间，保留 Activity 的基本展示。主线结束时间仍以 10:00 为目标，不额外增加一分钟。
+如果某段比表格快，不必立即跳到下一段；可以让观众看清当前状态。Activity 只安排约 30 秒，省下的时间分给客户处理和自由职业者举证，留足钱包确认与文字保存时间。若稍慢，压缩重复浏览和输入。主线结束时间仍以 10:00 为目标，不额外增加一分钟。
 
 
 ## 钱包账户与角色
@@ -64,11 +64,11 @@
 | 02:25–03:10 | 接单和充值 | 2 | 10 秒 |
 | 03:10–04:05 | 提交两个成果 | 2 | 10 秒 |
 | 04:05–05:25 | 查看原文和请求修改 | 2 | 10 秒 |
-| 05:25–06:25 | 批准第一项和争议第二项 | 3 | 15 秒 |
-| 06:25–07:20 | 自由职业者提现和举证 | 2 | 10 秒 |
-| 07:20–08:05 | 仲裁人裁决 | 1 | 5 秒 |
-| 08:05–08:40 | 客户提取退款 | 1 | 5 秒 |
-| 08:40–09:40 | Activity 记录、筛选、详情与首页 | 0 | 0 秒 |
+| 05:25–06:45 | 批准第一项和争议第二项 | 3 | 15 秒 |
+| 06:45–07:50 | 自由职业者提现和举证 | 2 | 10 秒 |
+| 07:50–08:35 | 仲裁人裁决 | 1 | 5 秒 |
+| 08:35–09:10 | 客户提取退款 | 1 | 5 秒 |
+| 09:10–09:40 | 简单查看 Activity | 0 | 0 秒 |
 | 09:40–10:00 | 结束 | 0 | 0 秒 |
 | 合计 | 九次角色切换 | 14 | 70 秒 |
 
@@ -212,7 +212,7 @@ Now it says revision requested. Let's switch to Account 2 and read that request.
 
 Let's say the button has been updated. I'll submit the new statement. Once that's saved, the milestone is submitted again and ready for another review.
 
-### 05:25–06:25 批准第一项和争议第二项
+### 05:25–06:45 批准第一项和争议第二项
 
 操作：第 6 次切回 Account 1（Client），刷新、解锁并查看更新后的首页说明。Approve payment 并确认。对商品页 Raise dispute，进入 View dispute。保持 Account 1，在 Your evidence 点 Submit evidence，弹窗输入客户证据，再点 Submit evidence hash，等待保存。
 
@@ -236,7 +236,7 @@ Instead of approving it, I'll raise a dispute. After confirmation, we can open t
 
 The client adds their side of the story: the size selector was part of the agreement but wasn't delivered. I'll submit that. Next, we'll hear from the freelancer.
 
-### 06:25–07:20 自由职业者提现和举证
+### 06:45–07:50 自由职业者提现和举证
 
 操作：第 7 次切到 Account 2（Freelancer），先回项目详情并刷新。查看 0.01 ETH credit，Withdraw credit 并确认。再进入第二项争议，点 Submit evidence，在弹窗输入自由职业者证据并提交，等待保存。
 
@@ -260,7 +260,7 @@ Back to the dispute. The freelancer says the size selector wasn't in the approve
 
 Both sides have now provided evidence. The arbitrator can decide without waiting for the evidence deadline.
 
-### 07:20–08:05 仲裁人裁决
+### 07:50–08:35 仲裁人裁决
 
 操作：第 8 次切到 Account 3（Arbitrator），刷新，点 Evidence 右侧的 Unlock text。查看双方原文，选择 Refund client，核对确认提示并提交。展示 Resolved。
 
@@ -284,7 +284,7 @@ For this demo, I'll choose a refund to the client. I'll select Refund client and
 
 The case now says resolved. The second milestone is settled, and the client can withdraw the refund.
 
-### 08:05–08:40 客户提取退款
+### 08:35–09:10 客户提取退款
 
 操作：第 9 次切回 Account 1（Client），返回项目并刷新。展示 0.01 ETH credit，Withdraw credit 并确认。停留在 COMPLETED、Unresolved 为零和两个里程碑结果上。
 
@@ -304,36 +304,19 @@ Let's check the result. The first milestone paid the freelancer. The second refu
 
 The project says completed. That means both milestones are settled, not that both pieces of work were accepted.
 
-### 08:40–09:40 Activity 与首页
+### 09:10–09:40 简单查看 Activity
 
-操作与镜头节奏：
-
-| 时间 | 手机操作 |
-| --- | --- |
-| 08:40–08:50 | 点底部 Activity，再点右上刷新，展示全局交易和事件记录 |
-| 08:50–09:10 | 在 Project number 输入本项目编号，点 Apply；浏览充值、修改、付款和争议记录 |
-| 09:10–09:25 | 展开一条付款或提现记录的 Event details，展示金额、合约、区块和交易 hash；点复制图标复制完整 hash |
-| 09:25–09:40 | 点 Clear 恢复全局记录，再回 Home 刷新，停留在概览和最近活动 |
+操作：点底部 Activity，必要时点右上刷新；轻轻滚动，展示刚才的一两条付款、争议或提现记录。让观众看清事件、时间和金额即可，随后回到项目结果页。
 
 中文：
 
-下面看一下 Activity。刚才的充值、修改、付款，还有争议，都有记录。
-
-输入项目编号，点 Apply，就只看这个项目。比如充值是 0.02 ETH，单个里程碑的付款或退款是 0.01 ETH。
-
-点开详情，就能看到对应交易的信息。哈希不用全部展开，这里可以直接复制完整的。
-
-点 Clear，就回到全部记录。最后回首页刷新，能看到更新后的概览和最近活动。
+这里是 Activity，刚才的付款、争议和提现都能在这里回看。每条记录都有时间和相关金额，之后想查也很方便。
 
 English:
 
-Let's take a quick look at Activity. Here's the funding, the revision, the payment, and the dispute.
+Here's Activity. We can look back at the payments, dispute, and withdrawals here. Each record shows the time and any relevant amount, so it's easy to check later.
 
-Enter the project number and tap Apply to show just this project. The deposit is 0.02 ETH. Each milestone payment or refund is 0.01.
-
-Open a record to see the transaction details. The hash is shortened, but this button copies the full value.
-
-Clear brings back all records. Then we'll go Home and refresh the overview and recent activity.
+这一段约 30 秒，只快速浏览记录，不操作筛选、复制哈希或展开技术详情。
 
 ### 09:40–10:00 结束
 
@@ -375,4 +358,4 @@ English: “The transaction is confirmed. Just waiting for the text to save.”
 - 切换账户后，私密原文可能需要重新解锁。每次提交都等到原文保存成功再切换。
 - 项目在最后一个里程碑结算时就可能变成 COMPLETED，提现不是触发完成状态的条件。
 - Activity 尚未显示新记录时，点右上方刷新，等待加载完成。
-- 某笔交易超过预期时，先借用历史浏览段的时间。优先省略重复浏览和返回首页，尽量保留至少 40 秒的 Activity 记录、项目筛选与一条详情展示。
+- Activity 只快速浏览一两条记录，不演示筛选和技术详情。某笔交易稍慢时，可缩短浏览停顿，最后仍留出简短结束语。

@@ -8,7 +8,7 @@ The current Sepolia deployment includes dispute timeout settlement: seven days a
 
 ## Local development
 
-Backend dependencies are listed in `backend/requirements.txt`. From `backend/`, start the API with `python run.py`; it listens on `http://127.0.0.1:61061`. The default SQLite path is `backend/instance/escrow.db`, which is ignored by Git.
+Backend dependencies are listed in `backend/requirements.txt`. From `backend/`, start the API with `python run.py`; it listens on `http://127.0.0.1:61061`. The SQLite path is `backend/instance/escrow.db`. This database is included as a course demo snapshot so project names and saved original text can be shared with the team. It contains private descriptions, work statements, and evidence text as readable database records; everyone with repository access can read them. Use the same chain and contract addresses as the demo deployment to associate these records with their projects. Commit database updates as intentional snapshots after application writes have finished; SQLite journal files remain ignored. The API creates the tables automatically if the database file is absent.
 
 Frontend dependencies are listed in `frontend/package.json`. From `frontend/`, run `npm run dev` and open `http://localhost:61060/`. Vite proxies `/api` to the Flask server. Run `npm run lint` and `npm run build` to check the interface.
 

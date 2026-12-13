@@ -2,9 +2,13 @@
 __pycache__/
 *.pyc
 
-# 本地配置与数据库
+# 本地配置
 .env
+
+# 仅当前课程演示数据库纳入版本控制，其他数据库及运行时日志忽略
 instance/*.db
+!instance/escrow.db
+instance/*.db-*
 
 # 虚拟环境(本项目用 conda 环境 escrow,不在仓库内)
 venv/
