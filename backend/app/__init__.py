@@ -1,4 +1,6 @@
+import logging
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import Flask
 from flask_cors import CORS
@@ -8,8 +10,17 @@ from .extensions import db
 
 
 def create_app(config_class=Config):
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
     app = Flask(__name__)
     app.config.from_object(config_class)
+    if not app.testing:
+        app.logger.setLevel(logging.INFO)
+        for key in ('RPC_URL', 'HISTORY_RPC_URL'):
+            try:
+                host = urlsplit(app.config.get(key) or '').hostname or '(not configured)'
+            except ValueError:
+                host = '(invalid URL)'
+            app.logger.info('RPC configuration: %s host=%s', key, host)
 
     # SQLite 文件所在目录要先建好,否则 create_all 建不了库文件
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)

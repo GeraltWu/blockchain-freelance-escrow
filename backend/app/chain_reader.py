@@ -1,12 +1,43 @@
 """Read current Sepolia project state directly; no background index is needed."""
 
 import json
+import logging
+import re
+import ssl
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import parse_qsl, urlsplit
+
+import certifi
 
 from .utils.validators import is_valid_address
+
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def rpc_ssl_context():
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def safe_rpc_error(detail, url):
+    """Keep diagnostic reasons without logging endpoint URLs or their credentials."""
+    message = str(detail).replace(url, '[RPC URL]') if url else str(detail)
+    if url:
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            return re.sub(r'https?://[^\s]+', '[RPC URL]', message)[:300]
+        secrets = [parsed.username, parsed.password]
+        secrets.extend(part for part in parsed.path.split('/') if len(part) >= 8)
+        secrets.extend(value for _, value in parse_qsl(parsed.query) if value)
+        for secret in filter(None, secrets):
+            message = message.replace(secret, '[redacted]')
+    return re.sub(r'https?://[^\s]+', '[RPC URL]', message)[:300]
 
 
 PROJECT_STATUSES = ('CREATED', 'ACCEPTED', 'FUNDED', 'COMPLETED', 'CANCELLED')
@@ -29,35 +60,51 @@ class JsonRpc:
         if not url or not url.startswith(('http://', 'https://')):
             raise ValueError('RPC_URL must be an HTTP(S) URL')
         self.url = url
+        self.host = urlsplit(url).hostname or 'unknown'
         self.request_id = 0
 
     def _post(self, payload, label):
+        started = time.monotonic()
         body = json.dumps(payload).encode('utf-8')
         request = Request(self.url, data=body, headers={'Content-Type': 'application/json'})
         try:
-            with urlopen(request, timeout=20) as response:
+            with urlopen(request, timeout=20, context=rpc_ssl_context()) as response:
                 payload = json.load(response)
         except HTTPError as error:
+            logger.warning('RPC HTTP error: method=%s host=%s status=%s elapsed=%.2fs',
+                           label, self.host, error.code, time.monotonic() - started)
             try:
                 message = json.load(error).get('error', {}).get('message')
             except (ValueError, AttributeError):
                 message = None
             error_type = RateLimitRpcError if error.code == 429 else TransientRpcError if error.code >= 500 else RuntimeError
-            raise error_type(f'{label} failed: {message or f"HTTP {error.code}"}') from None
+            detail = safe_rpc_error(message, self.url) if message else ''
+            raise error_type(f'{label} failed: HTTP {error.code}' + (f' ({detail})' if detail else '')) from None
         except (URLError, TimeoutError, OSError) as error:
-            raise TransientRpcError(f'{label} temporarily unavailable: {error.reason if isinstance(error, URLError) else error}') from None
+            reason = error.reason if isinstance(error, URLError) else error
+            safe_reason = safe_rpc_error(reason, self.url)
+            logger.warning('RPC network error: method=%s host=%s type=%s reason=%s elapsed=%.2fs',
+                           label, self.host, type(reason).__name__, safe_reason,
+                           time.monotonic() - started)
+            raise TransientRpcError(f'{label} temporarily unavailable: {safe_reason}') from None
+        except json.JSONDecodeError:
+            logger.warning('RPC invalid JSON: method=%s host=%s elapsed=%.2fs',
+                           label, self.host, time.monotonic() - started)
+            raise RuntimeError(f'{label} returned invalid JSON') from None
         return payload
 
-    @staticmethod
-    def _result(payload, request_id, label):
+    def _result(self, payload, request_id, label):
         if not isinstance(payload, dict) or payload.get('id') != request_id:
+            logger.warning('RPC invalid response: method=%s host=%s', label, self.host)
             raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
         if payload.get('error'):
-            message = payload['error'].get('message', 'RPC error')
+            message = safe_rpc_error(payload['error'].get('message', 'RPC error'), self.url)
             code = payload['error'].get('code')
+            logger.warning('RPC provider error: method=%s host=%s code=%s', label, self.host, code)
             error_type = RateLimitRpcError if code in (429, -32005) else TransientRpcError if code == -32603 else RuntimeError
             raise error_type(f'{label} failed: {message}')
         if 'result' not in payload:
+            logger.warning('RPC missing result: method=%s host=%s', label, self.host)
             raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
         return payload['result']
 
@@ -90,6 +137,7 @@ class JsonRpc:
             try:
                 responses = self._post(requests, 'RPC batch')
                 if not isinstance(responses, list) or len(responses) != len(requests):
+                    logger.warning('RPC invalid batch response: host=%s', self.host)
                     raise RuntimeError('RPC batch returned an invalid response')
                 by_id = {item.get('id'): item for item in responses if isinstance(item, dict)}
                 return [self._result(by_id.get(item['id']), item['id'], item['method']) for item in requests]
