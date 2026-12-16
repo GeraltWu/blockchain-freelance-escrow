@@ -1,10 +1,10 @@
 """Small on-demand cache of public contract events; no background worker."""
 
+import logging
 from datetime import timedelta
 from threading import Lock
 
-from .chain_reader import TransientRpcError
-from .event_reader import EventReader
+from .event_reader import EventReader, WINDOW_BLOCKS
 from .extensions import db
 from .models import ActivityCursor, ActivityEvent
 from .utils.serializers import utcnow
@@ -12,8 +12,9 @@ from .utils.serializers import utcnow
 
 SYNC_INTERVAL = timedelta(seconds=20)
 RESCAN_BLOCKS = 12
-SCAN_CHUNK_BLOCKS = 5000
+SCAN_CHUNK_BLOCKS = WINDOW_BLOCKS
 _sync_lock = Lock()
+logger = logging.getLogger(__name__)
 
 
 def _cursor_key(config):
@@ -33,30 +34,35 @@ def sync_activity(config, force=False):
             reader = EventReader(config)
             start = max(reader.from_block, cursor.block_number - RESCAN_BLOCKS + 1) if cursor else reader.from_block
             start = min(start, reader.chain.block_number)
-            events = []
             for first in range(start, reader.chain.block_number + 1, SCAN_CHUNK_BLOCKS):
                 last = min(first + SCAN_CHUNK_BLOCKS - 1, reader.chain.block_number)
-                events.extend(reader.scan_range(first, last))
-        except TransientRpcError:
+                events = reader.scan_range(first, last)
+                # Commit only completely read chunks, so later failures retain progress.
+                ActivityEvent.query.filter(
+                    ActivityEvent.chain_id == key[0], ActivityEvent.core_address == key[1],
+                    ActivityEvent.block_number >= first,
+                ).delete(synchronize_session=False)
+                events.sort(key=lambda event: (event['blockNumber'], event['transactionIndex'], event['logIndex']))
+                for event in events:
+                    db.session.add(ActivityEvent(
+                        chain_id=key[0], core_address=key[1], project_id=event['projectId'],
+                        block_number=event['blockNumber'], tx_hash=event['txHash'],
+                        log_index=event['logIndex'], payload=event,
+                    ))
+                if cursor is None:
+                    cursor = ActivityCursor(
+                        chain_id=key[0], core_address=key[1], checked_at=now - SYNC_INTERVAL,
+                    )
+                    db.session.add(cursor)
+                cursor.block_number = last
+                # An incomplete catch-up must not be treated as a fresh full sync.
+                if last == reader.chain.block_number:
+                    cursor.checked_at = utcnow()
+                db.session.commit()
+        except (RuntimeError, ValueError) as failure:
+            logger.warning('Activity sync failed: saved_block=%s reason=%s',
+                           cursor.block_number if cursor else None, failure)
             if cursor:
                 return cursor.block_number, cursor.checked_at, True
             raise
-
-        ActivityEvent.query.filter(
-            ActivityEvent.chain_id == key[0], ActivityEvent.core_address == key[1],
-            ActivityEvent.block_number >= start,
-        ).delete(synchronize_session=False)
-        events.sort(key=lambda event: (event['blockNumber'], event['transactionIndex'], event['logIndex']))
-        for event in events:
-            db.session.add(ActivityEvent(
-                chain_id=key[0], core_address=key[1], project_id=event['projectId'],
-                block_number=event['blockNumber'], tx_hash=event['txHash'],
-                log_index=event['logIndex'], payload=event,
-            ))
-        if cursor is None:
-            cursor = ActivityCursor(chain_id=key[0], core_address=key[1])
-            db.session.add(cursor)
-        cursor.block_number = reader.chain.block_number
-        cursor.checked_at = utcnow()
-        db.session.commit()
         return cursor.block_number, cursor.checked_at, False

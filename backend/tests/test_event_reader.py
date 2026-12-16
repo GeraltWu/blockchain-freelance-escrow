@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from app.chain_reader import JsonRpc, RateLimitRpcError
+from app.chain_reader import JsonRpc, LogRangeRpcError, RateLimitRpcError
 from app.event_reader import EventReader, decode_event
 
 
@@ -65,6 +65,58 @@ class FakeRpc:
         return [self.call(method, params) for method, params in calls]
 
 class EventReaderTest(unittest.TestCase):
+    def test_log_range_limit_is_not_retried_as_a_rate_limit(self):
+        rpc = JsonRpc('https://rpc.invalid')
+        rpc._post = Mock(return_value={
+            'id': 1, 'error': {
+                'code': -32005, 'message': 'query returned more than 10000 results',
+            },
+        })
+        with self.assertLogs('app.chain_reader', level='WARNING'):
+            with patch('app.chain_reader.time.sleep') as pause:
+                with self.assertRaises(LogRangeRpcError):
+                    rpc.call('eth_getLogs', [{}])
+        rpc._post.assert_called_once()
+        pause.assert_not_called()
+
+    def test_splits_provider_limited_ranges_without_losing_events(self):
+        class LimitedRpc(FakeRpc):
+            def __init__(self):
+                self.ranges = []
+
+            def call(self, method, params):
+                if method == 'eth_getLogs':
+                    first = int(params[0]['fromBlock'], 16)
+                    last = int(params[0]['toBlock'], 16)
+                    if last - first + 1 > 3:
+                        raise LogRangeRpcError('Block range too large: maximum 3 blocks')
+                    self.ranges.append((first, last))
+                return super().call(method, params)
+
+        rpc = LimitedRpc()
+        reader = EventReader({
+            'REGISTRY_ADDRESS': REGISTRY, 'CORE_ADDRESS': CORE,
+            'MANAGER_ADDRESS': MANAGER, 'TARGET_CHAIN_ID': 11155111,
+            'HISTORY_FROM_BLOCK': 100,
+        }, rpc=rpc)
+        events = reader.scan_range(100, 110)
+        self.assertEqual([event['blockNumber'] for event in events], [103, 104])
+        self.assertEqual([event['projectId'] for event in events], [1, 1])
+        covered = [block for first, last in rpc.ranges for block in range(first, last + 1)]
+        self.assertEqual(covered, list(range(100, 111)))
+
+    def test_single_block_range_failure_stops_splitting(self):
+        rpc = FakeRpc()
+        reader = EventReader({
+            'REGISTRY_ADDRESS': REGISTRY, 'CORE_ADDRESS': CORE,
+            'MANAGER_ADDRESS': MANAGER, 'TARGET_CHAIN_ID': 11155111,
+            'HISTORY_FROM_BLOCK': 100,
+        }, rpc=rpc)
+        with patch.object(rpc, 'call', side_effect=LogRangeRpcError('too many results')) as call:
+            with self.assertRaises(LogRangeRpcError):
+                reader.scan_range(103, 103)
+        call.assert_called_once()
+
     def test_decodes_timeout_split_amounts(self):
         event = decode_event({
             'address': MANAGER,

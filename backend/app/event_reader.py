@@ -1,12 +1,15 @@
 """Read and decode contract events from bounded Sepolia block ranges."""
 
-from .chain_reader import ChainReader, JsonRpc, TransientRpcError, _bytes_result, _word
+import logging
+
+from .chain_reader import ChainReader, JsonRpc, LogRangeRpcError, TransientRpcError, _bytes_result, _word
 from .utils.validators import is_valid_address
 
 
 WINDOW_BLOCKS = 1000
 BATCH_SIZE = 20
 GET_CASE = '0xa91a1080'
+logger = logging.getLogger(__name__)
 
 # topic0: (contract, name, indexed fields, data fields)
 EVENTS = {
@@ -100,15 +103,26 @@ class EventReader:
         events.sort(key=lambda event: (event['blockNumber'], event['transactionIndex'], event['logIndex']), reverse=True)
         return self._response(events, first, last, first - 1 if first > self.from_block else None)
 
+    def _logs(self, first, last):
+        try:
+            logs = self.chain.rpc.call('eth_getLogs', [{
+                'address': list(self.addresses.values()),
+                'fromBlock': hex(first), 'toBlock': hex(last),
+            }])
+        except LogRangeRpcError:
+            if first == last:
+                raise
+            logger.info('Splitting activity log range: first=%s last=%s', first, last)
+            middle = (first + last) // 2
+            return self._logs(first, middle) + self._logs(middle + 1, last)
+        if not isinstance(logs, list):
+            raise ValueError('RPC returned invalid contract logs')
+        return logs
+
     def scan_range(self, first, last):
         if first < self.from_block or last > self.chain.block_number or first > last:
             raise ValueError('Invalid activity block range')
-        logs = self.chain.rpc.call('eth_getLogs', [{
-            'address': list(self.addresses.values()),
-            'fromBlock': hex(first), 'toBlock': hex(last),
-        }])
-        if not isinstance(logs, list):
-            raise ValueError('RPC returned invalid contract logs')
+        logs = self._logs(first, last)
         events = [event for log in logs if (event := decode_event(log, self.addresses)) is not None]
 
         # Evidence events index caseId but not projectId; resolve the case at the same read block.

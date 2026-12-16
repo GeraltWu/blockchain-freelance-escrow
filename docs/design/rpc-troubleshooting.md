@@ -50,7 +50,7 @@ HISTORY_RPC_URL: host=...
 | --- | --- |
 | not configured 或 URL 格式错误 | 服务器 backend/.env 是否存在，服务环境变量是否覆盖，修改后是否重启 |
 | HTTP 401 / 403 | 密钥、RPC 供应商的来源或 IP 访问限制；具体以供应商响应和设置为准 |
-| HTTP 429 或 JSON-RPC code -32005 | 调用限流，核对额度和并发请求 |
+| HTTP 429 或 JSON-RPC code -32005 | 查看具体原因，区分调用限流与日志范围/结果数量限制 |
 | timed out、连接被拒绝或 reset | 从服务器到目标域名的出站连接、路由和代理差异 |
 | Name or service not known 等 DNS 信息 | 服务器 DNS 解析 |
 | CERTIFICATE_VERIFY_FAILED 等 SSL 信息 | 运行环境的 CA 证书与服务器时间；本项目使用 certifi 的 CA 包，更新依赖和代码后重启再验证 |
@@ -75,3 +75,9 @@ python check_rpc.py
 确认两套 RPC 都返回 OK 后，在宝塔重启原有 Python 项目，再刷新网页。脚本是独立进程，安装依赖和执行脚本不等于重启运行中的服务。
 
 若使用 certifi 后仍报同类错误，继续检查代理是否替换了证书、RPC 返回的证书链和系统时间。不要以关闭证书或域名校验来跳过该错误。certifi 说明见 [项目文档](https://pypi.org/project/certifi/)，SSLContext 行为见 [Python ssl 文档](https://docs.python.org/3/library/ssl.html#ssl.create_default_context)。
+
+## 5 长时间未访问后 Activity unavailable
+
+2026 年 12 月 16 日实际复现：历史 RPC 对 5,000 区块查询返回 `-32602 / invalid params`，但 `error.data` 中的具体原因是 `Block range too large: maximum 1400 blocks without an access key`。长时间不访问会积累较多区块，因此超过服务商的单次查询范围。
+
+后端现在每段最多读取 1,000 个区块，识别范围限制后可继续拆分；日志会保留脱敏后的具体错误原因。每段成功后保存事件和游标，后续读取失败时返回缓存历史，不丢弃已完成进度。服务器更新后端代码并重启 Python 服务即可生效，历史起点仍使用原 Registry 部署区块。

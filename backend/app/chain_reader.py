@@ -55,6 +55,10 @@ class RateLimitRpcError(TransientRpcError):
     """The RPC provider is throttling read requests."""
 
 
+class LogRangeRpcError(RuntimeError):
+    """A log query must use a smaller block range or result set."""
+
+
 class JsonRpc:
     def __init__(self, url):
         if not url or not url.startswith(('http://', 'https://')):
@@ -98,10 +102,22 @@ class JsonRpc:
             logger.warning('RPC invalid response: method=%s host=%s', label, self.host)
             raise RuntimeError(f'{label} returned an invalid JSON-RPC response')
         if payload.get('error'):
-            message = safe_rpc_error(payload['error'].get('message', 'RPC error'), self.url)
-            code = payload['error'].get('code')
-            logger.warning('RPC provider error: method=%s host=%s code=%s', label, self.host, code)
-            error_type = RateLimitRpcError if code in (429, -32005) else TransientRpcError if code == -32603 else RuntimeError
+            error = payload['error']
+            detail = error.get('message', 'RPC error')
+            if isinstance(error.get('data'), str):
+                detail = f"{detail}: {error['data']}"
+            message = safe_rpc_error(detail, self.url)
+            code = error.get('code')
+            logger.warning('RPC provider error: method=%s host=%s code=%s reason=%s', label, self.host, code, message)
+            range_limited = label == 'eth_getLogs' and any(phrase in message.lower() for phrase in (
+                'block range', 'blocks range', 'too many results',
+                'query returned more than', 'response size exceeded',
+            ))
+            error_type = (
+                LogRangeRpcError if range_limited else
+                RateLimitRpcError if code in (429, -32005) else
+                TransientRpcError if code == -32603 else RuntimeError
+            )
             raise error_type(f'{label} failed: {message}')
         if 'result' not in payload:
             logger.warning('RPC missing result: method=%s host=%s', label, self.host)

@@ -5,10 +5,24 @@ import unittest
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError, URLError
 
-from app.chain_reader import JsonRpc, TransientRpcError, rpc_ssl_context
+from app.chain_reader import JsonRpc, LogRangeRpcError, TransientRpcError, rpc_ssl_context
 
 
 class RpcLoggingTest(unittest.TestCase):
+    def test_provider_data_explains_range_limit_without_leaking_endpoint(self):
+        rpc = JsonRpc('https://rpc.invalid/v2/private-api-key')
+        response = {'id': 1, 'error': {
+            'code': -32602, 'message': 'invalid params',
+            'data': 'Block range too large: maximum 1400 blocks. Endpoint: ' + rpc.url,
+        }}
+        with self.assertLogs('app.chain_reader', level='WARNING') as logs:
+            with self.assertRaises(LogRangeRpcError) as caught:
+                rpc._result(response, 1, 'eth_getLogs')
+        self.assertIn('maximum 1400 blocks', str(caught.exception))
+        self.assertIn('maximum 1400 blocks', '\n'.join(logs.output))
+        self.assertNotIn('private-api-key', str(caught.exception))
+        self.assertNotIn('private-api-key', '\n'.join(logs.output))
+
     def test_https_uses_trusted_bundle_with_certificate_and_hostname_checks(self):
         context = rpc_ssl_context()
         self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
