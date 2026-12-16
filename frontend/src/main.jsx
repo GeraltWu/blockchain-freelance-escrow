@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MantineProvider } from '@mantine/core'
+import { DatesProvider } from '@mantine/dates'
 import { Notifications } from '@mantine/notifications'
 import { BrowserRouter } from 'react-router-dom'
 import '@mantine/core/styles.css'
@@ -14,12 +15,14 @@ import { theme } from './theme.js'
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <MantineProvider theme={theme}>
-      <Notifications position="top-right" />
-      <WalletProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </WalletProvider>
+      <DatesProvider settings={{ locale: 'en', firstDayOfWeek: 1 }}>
+        <Notifications position="top-right" />
+        <WalletProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </WalletProvider>
+      </DatesProvider>
     </MantineProvider>
   </StrictMode>,
 )

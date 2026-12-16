@@ -7,7 +7,7 @@ import { AnchoredText } from './AnchoredText.jsx'
 import { GasEstimate } from './GasEstimate.jsx'
 import { RecoverContentForm } from './RecoverContentForm.jsx'
 import { StatusBadge } from './StatusBadge.jsx'
-import { formatEth } from '../utils/format.js'
+import { formatDateTime, formatEth } from '../utils/format.js'
 import { estimateEscrowActionGas } from '../web3/escrow.js'
 
 const ZERO_HASH = `0x${'0'.repeat(64)}`
@@ -74,7 +74,7 @@ export function MilestoneCard({ project, milestone, isClient, isFreelancer, nowM
             </Stack>
           </details>
         )}
-        {milestone.resolvedAt && <Text size="xs" c="dimmed">Settled {new Date(milestone.resolvedAt).toLocaleString()}</Text>}
+        {milestone.resolvedAt && <Text size="xs" c="dimmed">Settled {formatDateTime(milestone.resolvedAt)}</Text>}
 
         {hasActions && (
           <Stack gap="xs" className="card-actions">

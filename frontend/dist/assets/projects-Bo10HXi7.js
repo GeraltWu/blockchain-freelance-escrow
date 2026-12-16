@@ -1,1 +1,0 @@
-import{t as e}from"./client-Bo_4bstX.js";async function t(t){let{data:n}=await e.get(`/projects`,{params:t});return n}async function n(t){let{data:n}=await e.get(`/projects/${t}`);return n}export{t as n,n as t};

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getActivity } from '../api/activity.js'
 import { ActivityItem } from '../components/ActivityItem.jsx'
+import { formatDateTime } from '../utils/format.js'
 
 export function Activity() {
   const [params, setParams] = useSearchParams()
@@ -80,7 +81,7 @@ export function Activity() {
         {state.loading && <><Skeleton height={130} /><Skeleton height={130} /></>}
         {!state.loading && state.items.length === 0 && !state.error && <Text c="dimmed" size="sm">No matching transactions yet.</Text>}
       </Stack>
-      {state.snapshot && <Text size="xs" c="dimmed">Saved through Sepolia block {state.snapshot.readBlock} · checked {new Date(state.snapshot.checkedAt).toLocaleString()}.</Text>}
+      {state.snapshot && <Text size="xs" c="dimmed">Saved through Sepolia block {state.snapshot.readBlock} · checked {formatDateTime(state.snapshot.checkedAt)}.</Text>}
       {state.nextBeforeId != null && <Button variant="light" loading={state.loading} onClick={loadEarlier}>Load older transactions</Button>}
     </Stack>
   )

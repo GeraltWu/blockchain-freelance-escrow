@@ -12,7 +12,7 @@ import { MilestoneCard } from '../components/MilestoneCard.jsx'
 import { Mono } from '../components/Mono.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { useWallet } from '../hooks/useWallet.js'
-import { formatEth } from '../utils/format.js'
+import { formatDateTime, formatEth } from '../utils/format.js'
 import { coreAddress, estimateEscrowActionGas, getCreditWei, getProjectAfterTransaction, sendMilestoneAction, sendProjectAction } from '../web3/escrow.js'
 import { getArbitrationTimeout } from '../web3/disputes.js'
 import { blockExplorerUrl, switchToSepolia, TARGET_CHAIN_ID } from '../web3/wallet.js'
@@ -280,7 +280,7 @@ export function ProjectDetail() {
               <SimpleGrid cols={2} spacing="xs" verticalSpacing="xs">
                 <Stack gap={1}><Text size="xs" c="dimmed">Total escrow</Text><Mono size="lg" fw={700}>{formatEth(project.totalWei)} ETH</Mono></Stack>
                 <Stack gap={1}><Text size="xs" c="dimmed">Unresolved</Text><Mono size="sm">{formatEth(project.unresolvedWei)} ETH</Mono></Stack>
-                <Stack gap={1}><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{project.deadline ? new Date(project.deadline).toLocaleString() : '—'}</Text></Stack>
+                <Stack gap={1}><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{formatDateTime(project.deadline)}</Text></Stack>
                 {(isClient || isFreelancer) && creditWei != null && <Stack gap={1}><Text size="xs" c="dimmed">Withdrawable credit</Text><Mono size="sm">{formatEth(creditWei)} ETH</Mono></Stack>}
               </SimpleGrid>
               <Stack gap={0} pt={4} style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>

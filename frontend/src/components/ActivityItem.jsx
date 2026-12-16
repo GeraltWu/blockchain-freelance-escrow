@@ -1,7 +1,7 @@
 import { Anchor, Card, Group, Stack, Text } from '@mantine/core'
 import { IconExternalLink } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
-import { formatEth } from '../utils/format.js'
+import { formatDateTime, formatEth } from '../utils/format.js'
 import { Mono } from './Mono.jsx'
 import { HashText } from './HashText.jsx'
 import { AddressText } from './AddressText.jsx'
@@ -37,7 +37,7 @@ export function ActivityItem({ item, compact = false }) {
         {item.event === 'DisputeResolved' && <Text size="sm">{item.payFreelancer ? 'Freelancer credited' : 'Client credited'}</Text>}
         {item.event === 'DisputeTimedOut' && <Text size="sm" style={{ overflowWrap: 'anywhere' }}>Client {formatEth(item.clientWei)} ETH · Freelancer {formatEth(item.freelancerWei)} ETH</Text>}
         <Group justify="space-between" gap={4}>
-          <Text component="time" dateTime={timestamp.toISOString()} size="xs" c="dimmed" title={timestamp.toLocaleString()}>{compact ? timestamp.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : timestamp.toLocaleString()}</Text>
+          <Text component="time" dateTime={timestamp.toISOString()} size="xs" c="dimmed" title={formatDateTime(timestamp)}>{formatDateTime(timestamp, { compact })}</Text>
           <Anchor size="xs" className={compact ? 'dashboard-transaction-link' : undefined} href={`${blockExplorerUrl(TARGET_CHAIN_ID)}/tx/${item.txHash}`} target="_blank" rel="noreferrer" title="View transaction on Etherscan" aria-label={`View ${LABELS[item.event] || item.event} transaction on Etherscan`}>
             <Group component="span" gap={4} wrap="nowrap">{!compact && 'View transaction'}<IconExternalLink size={compact ? 16 : 13} aria-hidden="true" /></Group>
           </Anchor>

@@ -21,7 +21,7 @@ export function GasEstimate({ estimate, disabled = false }) {
 
   return <Stack gap={4}>
     <Button size="xs" variant="default" w="fit-content" loading={pending} disabled={disabled} onClick={calculate}>Estimate gas</Button>
-    {result && <Text size="xs">About {Number(result.gasUnits).toLocaleString()} gas{result.maxCostEth && `; up to ${result.maxCostEth} ETH at the current fee quote`}. Your wallet shows the final fee.</Text>}
+    {result && <Text size="xs">About {Number(result.gasUnits).toLocaleString('en-GB')} gas{result.maxCostEth && `; up to ${result.maxCostEth} ETH at the current fee quote`}. Your wallet shows the final fee.</Text>}
     {error && <Text size="xs" c="orange">Estimate unavailable: {error}</Text>}
   </Stack>
 }

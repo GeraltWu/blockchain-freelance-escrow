@@ -1,5 +1,6 @@
 import { Alert, Anchor, Button, Card, Divider, Group, Progress, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
+import { DateTimePicker } from '@mantine/dates'
 import { IconArrowRight, IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react'
 import { formatEther, getAddress, isAddress, parseEther, toUtf8Bytes } from 'ethers'
 import { useCallback, useEffect, useState } from 'react'
@@ -8,6 +9,7 @@ import { savePrivateMetadata } from '../api/privateContent.js'
 import { GasEstimate } from '../components/GasEstimate.jsx'
 import { getProjectById } from '../api/projects.js'
 import { useWallet } from '../hooks/useWallet.js'
+import { formatDateTime } from '../utils/format.js'
 import { createProjectOnChain, estimateCreateProjectGas, registryAddress } from '../web3/projects.js'
 import { getArbitrationTimeout } from '../web3/disputes.js'
 import { blockExplorerUrl, switchToSepolia, TARGET_CHAIN_ID } from '../web3/wallet.js'
@@ -222,7 +224,20 @@ export function CreateProject() {
                 <TextInput label="Client" value={address || 'Connect wallet'} readOnly description="The connected wallet creates and owns this project." />
                 <TextInput label="Freelancer address" placeholder="0x…" value={freelancer} onChange={(event) => setFreelancer(event.currentTarget.value)} required autoComplete="off" />
                 <TextInput label="Arbitrator address" placeholder="0x…" value={arbitrator} onChange={(event) => setArbitrator(event.currentTarget.value)} required autoComplete="off" />
-                <TextInput label="Project deadline" type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.currentTarget.value)} required description="Shown in your local time. The contract stores a UTC timestamp." />
+                <DateTimePicker
+                  label="Project deadline"
+                  placeholder="Select date and time"
+                  description="Your local time, using a 24-hour clock."
+                  locale="en"
+                  valueFormat="DD MMM YYYY, HH:mm"
+                  dropdownType="modal"
+                  modalProps={{ title: 'Project deadline', centered: true }}
+                  value={deadline ? deadline.replace('T', ' ') : null}
+                  onChange={(value) => setDeadline(value ? value.replace(' ', 'T') : '')}
+                  timePickerProps={{ format: '24h', hoursInputLabel: 'Hours', minutesInputLabel: 'Minutes' }}
+                  submitButtonProps={{ 'aria-label': 'Confirm deadline', title: 'Confirm deadline' }}
+                  required
+                />
               </Stack>
             )}
             {step === 1 && (
@@ -243,7 +258,7 @@ export function CreateProject() {
             {step === 2 && (
               <Stack gap="sm">
                 <Title order={2} size="h4">Review project</Title>
-                <Stack gap={4}><Text size="xs" c="dimmed">Project name</Text><Text size="sm">{title.trim()}</Text><Text size="xs" c="dimmed">Description (private)</Text><Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{description || 'None'}</Text><Text size="xs" c="dimmed">Client</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{address}</Text><Text size="xs" c="dimmed">Freelancer</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{freelancer}</Text><Text size="xs" c="dimmed">Arbitrator</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{arbitrator}</Text><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{new Date(deadline).toLocaleString()}</Text></Stack>
+                <Stack gap={4}><Text size="xs" c="dimmed">Project name</Text><Text size="sm">{title.trim()}</Text><Text size="xs" c="dimmed">Description (private)</Text><Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{description || 'None'}</Text><Text size="xs" c="dimmed">Client</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{address}</Text><Text size="xs" c="dimmed">Freelancer</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{freelancer}</Text><Text size="xs" c="dimmed">Arbitrator</Text><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{arbitrator}</Text><Text size="xs" c="dimmed">Deadline</Text><Text size="sm">{formatDateTime(deadline)}</Text></Stack>
                 <Divider />
                 {milestones.map((item, index) => <Group key={index} justify="space-between" align="flex-start" wrap="nowrap"><Text size="sm" style={{ overflowWrap: 'anywhere' }}>{index + 1}. {item.description.trim()}</Text><Text size="sm" fw={600} style={{ whiteSpace: 'nowrap' }}>{item.amountEth} ETH</Text></Group>)}
                 <Divider />

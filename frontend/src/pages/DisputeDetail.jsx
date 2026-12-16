@@ -12,6 +12,7 @@ import { AddressText } from '../components/AddressText.jsx'
 import { RecoverContentForm } from '../components/RecoverContentForm.jsx'
 import { GasEstimate } from '../components/GasEstimate.jsx'
 import { useWallet } from '../hooks/useWallet.js'
+import { formatDateTime } from '../utils/format.js'
 import { estimateDisputeActionGas, getDispute, managerAddress, sendDisputeAction } from '../web3/disputes.js'
 import { blockExplorerUrl, switchToSepolia, TARGET_CHAIN_ID } from '../web3/wallet.js'
 
@@ -174,8 +175,8 @@ export function DisputeDetail() {
           <Card withBorder p="sm"><Stack gap="xs">
             <Group justify="space-between" align="flex-start"><div><Text size="xs" c="dimmed">Case #{dispute.caseId}</Text><Title order={2} size="h4">{milestone.description}</Title></div><Text fw={700} c={dispute.status === 'OPEN' ? 'orange' : 'green'}>{dispute.status === 'OPEN' ? 'Open' : dispute.status === 'TIMED_OUT' ? 'Timed out' : 'Resolved'}</Text></Group>
             <Text size="sm">Amount: <Mono>{formatEther(BigInt(milestone.amountWei))} ETH</Mono></Text>
-            <Text size="sm">Evidence deadline: {new Date(deadlineMs).toLocaleString()}</Text>
-            <Text size="xs" c="dimmed">Opened {new Date(dispute.openedAt * 1000).toLocaleString()}</Text>
+            <Text size="sm">Evidence deadline: {formatDateTime(deadlineMs)}</Text>
+            <Text size="xs" c="dimmed">Opened {formatDateTime(dispute.openedAt * 1000)}</Text>
             <Group gap="xs" wrap="nowrap"><Text size="xs" c="dimmed">Opened by</Text><AddressText address={dispute.openedBy} chainId={project.chainId} size="xs" /></Group>
             {dispute.status === 'RESOLVED' && <Alert color="green">Ruling: {dispute.payFreelancer ? 'credit the freelancer' : 'refund the client'}. The recipient can withdraw from the project page.</Alert>}
             {dispute.status === 'TIMED_OUT' && <Alert color="green">No arbitrator ruling arrived. Client received {formatEther(splitClientWei)} ETH credit; freelancer received {formatEther(splitFreelancerWei)} ETH credit. Each can withdraw from the project page.</Alert>}
@@ -204,7 +205,7 @@ export function DisputeDetail() {
           {currentContentSave?.status === 'waiting' && <Alert color="blue" title="Saving original evidence">Verifying the confirmed transaction and saving the text. Keep this page open until it says saved.</Alert>}
           {currentContentSave?.status === 'failed' && <Alert color="yellow" title="Transaction succeeded; text was not saved"><Stack align="flex-start" gap="xs"><Text size="sm">{currentContentSave.error}</Text><Button size="xs" variant="light" onClick={() => persistEvidence(currentContentSave)}>Retry saving evidence</Button></Stack></Alert>}
           {currentContentSave?.status === 'saved' && <Alert color="green" title="Original evidence saved">Project participants can unlock and read it.</Alert>}
-          {dispute.status === 'OPEN' && <Alert color="yellow">{dispute.timeoutDeadline == null ? 'This deployed contract has no timeout fallback. If the arbitrator becomes unavailable, these funds can remain locked.' : `The arbitrator can decide this case. If no ruling arrives by ${new Date(dispute.timeoutDeadline * 1000).toLocaleString()}, either party can settle it with a 50/50 split.`}</Alert>}
+          {dispute.status === 'OPEN' && <Alert color="yellow">{dispute.timeoutDeadline == null ? 'This deployed contract has no timeout fallback. If the arbitrator becomes unavailable, these funds can remain locked.' : `The arbitrator can decide this case. If no ruling arrives by ${formatDateTime(dispute.timeoutDeadline * 1000)}, either party can settle it with a 50/50 split.`}</Alert>}
         </>
       )}
       <Modal opened={Boolean(evidenceEditing && canEvidence)} onClose={() => setEvidenceEditing(false)} title="Submit evidence" centered>

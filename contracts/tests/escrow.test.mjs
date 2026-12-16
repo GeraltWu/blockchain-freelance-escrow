@@ -37,9 +37,11 @@ function artifact(name) {
 }
 
 async function setup() {
+  // Keep local block times deterministic and avoid cached reads after instant mining.
   const provider = new BrowserProvider(ganache.provider({
     logging: { quiet: true }, wallet: { totalAccounts: 5 }, chain: { hardfork: 'shanghai' },
-  }))
+    miner: { timestampIncrement: 1 },
+  }), undefined, { cacheTimeout: -1 })
   const [client, freelancer, arbitrator, outsider] = await Promise.all([0, 1, 2, 3].map((index) => provider.getSigner(index)))
   const deploy = async (name, ...args) => {
     const contract = await new ContractFactory(artifact(name).abi, artifact(name).bytecode, client).deploy(...args)
@@ -61,6 +63,11 @@ async function measured(name, txPromise) {
   return receipt
 }
 
+async function expectRevert(txPromise) {
+  // A submitted transaction can still revert when mined. Check both stages.
+  await assert.rejects(async () => (await txPromise).wait())
+}
+
 async function create(ctx, amounts = [100n], deadlineOffset = 3600) {
   const deadline = (await ctx.provider.getBlock('latest')).timestamp + deadlineOffset
   const descriptions = amounts.map((_, index) => `Milestone ${index + 1}`)
@@ -79,9 +86,9 @@ async function assertEscrowBalance(ctx) {
 test('create, fund, revise, approve, dispute, resolve, and withdraw', async () => {
   const ctx = await setup()
   const id = await create(ctx, [100n, 200n])
-  await assert.rejects(ctx.core.connect(ctx.outsider).acceptProject(id))
+  await expectRevert(ctx.core.connect(ctx.outsider).acceptProject(id))
   await measured('acceptProject', ctx.core.connect(ctx.freelancer).acceptProject(id))
-  await assert.rejects(ctx.core.connect(ctx.client).fundEscrow(id, { value: 299n }))
+  await expectRevert(ctx.core.connect(ctx.client).fundEscrow(id, { value: 299n }))
   await measured('fundEscrow', ctx.core.connect(ctx.client).fundEscrow(id, { value: 300n }))
   await assertEscrowBalance(ctx)
 
@@ -96,15 +103,15 @@ test('create, fund, revise, approve, dispute, resolve, and withdraw', async () =
   await measured('submitMilestone', ctx.core.connect(ctx.freelancer).submitMilestone(id, 1, hash('second work')))
   await measured('raiseDispute', ctx.core.connect(ctx.client).raiseDispute(id, 1))
   const caseId = await ctx.core.caseIdOf(id, 1)
-  await assert.rejects(ctx.manager.connect(ctx.arbitrator).resolveDispute(caseId, true))
+  await expectRevert(ctx.manager.connect(ctx.arbitrator).resolveDispute(caseId, true))
   await measured('submitEvidence', ctx.manager.connect(ctx.client).submitEvidence(caseId, hash('client evidence')))
   await measured('submitEvidence', ctx.manager.connect(ctx.freelancer).submitEvidence(caseId, hash('freelancer evidence')))
-  await assert.rejects(ctx.manager.connect(ctx.outsider).resolveDispute(caseId, true))
+  await expectRevert(ctx.manager.connect(ctx.outsider).resolveDispute(caseId, true))
   await measured('resolveDispute', ctx.manager.connect(ctx.arbitrator).resolveDispute(caseId, true))
   assert.equal((await ctx.core.getProject(id)).status, 3n) // COMPLETED
   assert.equal(await ctx.core.creditOf(id, await ctx.freelancer.getAddress()), 300n)
   await measured('withdraw', ctx.core.connect(ctx.freelancer).withdraw(id))
-  await assert.rejects(ctx.core.connect(ctx.freelancer).withdraw(id))
+  await expectRevert(ctx.core.connect(ctx.freelancer).withdraw(id))
   await assertEscrowBalance(ctx)
   assert.equal(await ctx.core.accountedWei(), 0n)
 })
@@ -113,14 +120,14 @@ test('cancel before funding and refund an expired pending milestone', async () =
   const ctx = await setup()
   const cancelled = await create(ctx)
   await measured('cancelUnfundedProject', ctx.core.connect(ctx.client).cancelUnfundedProject(cancelled))
-  await assert.rejects(ctx.core.connect(ctx.freelancer).acceptProject(cancelled))
+  await expectRevert(ctx.core.connect(ctx.freelancer).acceptProject(cancelled))
 
   const id = await create(ctx, [500n])
   await measured('acceptProject', ctx.core.connect(ctx.freelancer).acceptProject(id))
   await measured('fundEscrow', ctx.core.connect(ctx.client).fundEscrow(id, { value: 500n }))
   await ctx.provider.send('evm_increaseTime', [3601])
   await ctx.provider.send('evm_mine', [])
-  await assert.rejects(ctx.core.connect(ctx.freelancer).submitMilestone(id, 0, keccak256(toUtf8Bytes('late'))))
+  await expectRevert(ctx.core.connect(ctx.freelancer).submitMilestone(id, 0, keccak256(toUtf8Bytes('late'))))
   await measured('refundExpiredMilestone', ctx.core.connect(ctx.client).refundExpiredMilestone(id, 0))
   assert.equal(await ctx.core.creditOf(id, await ctx.client.getAddress()), 500n)
   await measured('withdraw', ctx.core.connect(ctx.client).withdraw(id))
@@ -139,18 +146,18 @@ test('either party can split a dispute after the arbitrator timeout', async () =
   const now = (await ctx.provider.getBlock('latest')).timestamp
   await ctx.provider.send('evm_increaseTime', [deadline - now - 2])
   await ctx.provider.send('evm_mine', [])
-  await assert.rejects(ctx.manager.connect(ctx.client).resolveTimedOutDispute(caseId))
+  await expectRevert(ctx.manager.connect(ctx.client).resolveTimedOutDispute(caseId))
   await ctx.provider.send('evm_increaseTime', [3])
   await ctx.provider.send('evm_mine', [])
-  await assert.rejects(ctx.manager.connect(ctx.outsider).resolveTimedOutDispute(caseId))
+  await expectRevert(ctx.manager.connect(ctx.outsider).resolveTimedOutDispute(caseId))
   await measured('resolveTimedOutDispute', ctx.manager.connect(ctx.freelancer).resolveTimedOutDispute(caseId))
   assert.equal((await ctx.manager.getCase(caseId)).status, 2n) // TIMED_OUT
   assert.equal((await ctx.core.getMilestone(id, 0)).status, 6n) // SPLIT
   assert.equal((await ctx.core.getProject(id)).status, 3n) // COMPLETED
   assert.equal(await ctx.core.creditOf(id, await ctx.client.getAddress()), 51n)
   assert.equal(await ctx.core.creditOf(id, await ctx.freelancer.getAddress()), 50n)
-  await assert.rejects(ctx.manager.connect(ctx.client).resolveTimedOutDispute(caseId))
-  await assert.rejects(ctx.manager.connect(ctx.arbitrator).resolveDispute(caseId, true))
+  await expectRevert(ctx.manager.connect(ctx.client).resolveTimedOutDispute(caseId))
+  await expectRevert(ctx.manager.connect(ctx.arbitrator).resolveDispute(caseId, true))
   await assertEscrowBalance(ctx)
   await measured('withdraw', ctx.core.connect(ctx.client).withdraw(id))
   await measured('withdraw', ctx.core.connect(ctx.freelancer).withdraw(id))
