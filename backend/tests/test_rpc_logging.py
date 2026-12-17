@@ -9,6 +9,36 @@ from app.chain_reader import JsonRpc, LogRangeRpcError, TransientRpcError, rpc_s
 
 
 class RpcLoggingTest(unittest.TestCase):
+    def test_remaining_budget_limits_each_rpc_socket_timeout(self):
+        with patch('app.chain_reader.time.monotonic', return_value=100):
+            rpc = JsonRpc('https://rpc.invalid', budget_seconds=12)
+        response = MagicMock()
+        response.__enter__.return_value = io.BytesIO(b'{"jsonrpc":"2.0","id":1,"result":"0x1"}')
+        with patch('app.chain_reader.time.monotonic', return_value=105):
+            with patch('app.chain_reader.urlopen', return_value=response) as open_rpc:
+                self.assertEqual(rpc.call('eth_blockNumber', []), '0x1')
+        self.assertEqual(open_rpc.call_args.kwargs['timeout'], 7)
+
+    def test_exhausted_budget_does_not_start_another_rpc(self):
+        with patch('app.chain_reader.time.monotonic', return_value=100):
+            rpc = JsonRpc('https://rpc.invalid', budget_seconds=12)
+        with patch('app.chain_reader.time.monotonic', return_value=113):
+            with patch('app.chain_reader.urlopen') as open_rpc:
+                with self.assertRaises(TransientRpcError):
+                    rpc.call('eth_blockNumber', [])
+        open_rpc.assert_not_called()
+
+    def test_batch_can_return_individual_errors_for_a_pinned_project_read(self):
+        rpc = JsonRpc('https://rpc.invalid')
+        rpc._post = MagicMock(return_value=[
+            {'id': 2, 'error': {'code': 3, 'message': 'execution reverted: Project not found'}},
+            {'id': 1, 'result': '0x2'},
+        ])
+        with self.assertLogs('app.chain_reader', level='WARNING'):
+            results = rpc.batch([('eth_call', []), ('eth_call', [])], return_errors=True)
+        self.assertEqual(results[0], '0x2')
+        self.assertIsInstance(results[1], RuntimeError)
+
     def test_provider_data_explains_range_limit_without_leaking_endpoint(self):
         rpc = JsonRpc('https://rpc.invalid/v2/private-api-key')
         response = {'id': 1, 'error': {

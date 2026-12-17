@@ -25,6 +25,7 @@ MILESTONE_RESULT = (
 class FakeRpc:
     def __init__(self):
         self.calls = []
+        self.batches = []
 
     def call(self, method, params):
         self.calls.append((method, params))
@@ -37,16 +38,62 @@ class FakeRpc:
             if data == NEXT_PROJECT_ID:
                 return hex(3)
             if data.startswith(GET_PROJECT):
+                if int(data[len(GET_PROJECT):], 16) > 2:
+                    raise RuntimeError('execution reverted: Project not found')
                 return PROJECT_RESULT
             if data.startswith(GET_MILESTONE):
                 return MILESTONE_RESULT
         raise AssertionError((method, params))
 
-    def batch(self, calls):
-        return [self.call(method, params) for method, params in calls]
+    def batch(self, calls, return_errors=False):
+        self.batches.append(calls)
+        results = []
+        for method, params in calls:
+            try:
+                results.append(self.call(method, params))
+            except RuntimeError as error:
+                if not return_errors:
+                    raise
+                results.append(error)
+        return results
 
 
 class ReaderTest(unittest.TestCase):
+    def config(self):
+        return {
+            'REGISTRY_ADDRESS': '0x' + '11' * 20,
+            'CORE_ADDRESS': '0x' + '22' * 20,
+            'TARGET_CHAIN_ID': 11155111,
+        }
+
+    def test_detail_needs_three_rpc_round_trips_at_one_block(self):
+        rpc = FakeRpc()
+        reader = ChainReader(self.config(), rpc=rpc)
+        project = reader.project(1, include_milestones=True)
+        self.assertEqual(len(project['milestones']), 2)
+        self.assertEqual([len(batch) for batch in rpc.batches], [2, 2, 2])
+        self.assertEqual(len(rpc.calls), 6)
+        for method, params in rpc.calls:
+            if method == 'eth_call':
+                self.assertEqual(params[1], hex(108))
+        self.assertEqual(reader.project_count, 2)
+        self.assertEqual(len(rpc.calls), 6)
+
+    def test_unknown_project_is_not_found_even_if_its_batched_getter_reverts(self):
+        reader = ChainReader(self.config(), rpc=FakeRpc())
+        self.assertIsNone(reader.project(3, include_milestones=True))
+
+    def test_existing_project_rpc_failure_is_not_treated_as_not_found(self):
+        class FailedProjectRpc(FakeRpc):
+            def call(self, method, params):
+                if method == 'eth_call' and params[0]['data'].startswith(GET_PROJECT):
+                    raise RuntimeError('provider unavailable')
+                return super().call(method, params)
+
+        reader = ChainReader(self.config(), rpc=FailedProjectRpc())
+        with self.assertRaisesRegex(RuntimeError, 'provider unavailable'):
+            reader.project(1)
+
     def test_decodes_contract_results(self):
         project = decode_project(PROJECT_RESULT)
         milestone = decode_milestone(MILESTONE_RESULT)

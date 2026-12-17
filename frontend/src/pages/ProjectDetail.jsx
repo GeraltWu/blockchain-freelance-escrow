@@ -5,7 +5,7 @@ import { formatEther } from 'ethers'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getProjectById } from '../api/projects.js'
-import { getPrivateContent, getPrivateMetadata, savePrivateContent, savePrivateMetadata } from '../api/privateContent.js'
+import { getPrivateProjectData, savePrivateContent, savePrivateMetadata } from '../api/privateContent.js'
 import { AddressText } from '../components/AddressText.jsx'
 import { GasEstimate } from '../components/GasEstimate.jsx'
 import { MilestoneCard } from '../components/MilestoneCard.jsx'
@@ -114,8 +114,7 @@ export function ProjectDetail() {
     setPrivateLoading(true)
     setPrivateError(null)
     try {
-      const metadata = await getPrivateMetadata(projectId, signer, address)
-      const records = await getPrivateContent(projectId, signer, address)
+      const { metadata, records } = await getPrivateProjectData(projectId, signer, address)
       setPrivateState({ address: address.toLowerCase(), projectId, metadata, records })
       setEditTitle(metadata.title || '')
       setEditDescription(metadata.description || '')

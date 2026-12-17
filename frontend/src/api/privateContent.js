@@ -36,10 +36,13 @@ export async function savePrivateContent(payload, signer, address) {
   }
 }
 
-export async function getPrivateMetadata(projectId, signer, address) {
+export async function getPrivateProjectData(projectId, signer, address) {
   await ensureWalletLogin(signer, address)
-  const { data } = await api.get(`/projects/${projectId}/metadata`)
-  return data
+  const [metadata, content] = await Promise.all([
+    api.get(`/projects/${projectId}/metadata`),
+    api.get('/content', { params: { projectId } }),
+  ])
+  return { metadata: metadata.data, records: content.data.items }
 }
 
 export async function savePrivateMetadata(projectId, title, description, signer, address) {

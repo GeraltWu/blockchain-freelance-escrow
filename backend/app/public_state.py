@@ -1,9 +1,10 @@
 """Brief database cache for public state; chain remains authoritative."""
 
+import logging
 from datetime import timedelta
 from threading import Lock
 
-from .chain_reader import ChainReader, TransientRpcError
+from .chain_reader import ChainReader, PROJECT_READ_SECONDS, TransientRpcError
 from .extensions import db
 from .models import ProjectSnapshot
 from .utils.serializers import utcnow
@@ -11,19 +12,34 @@ from .utils.serializers import utcnow
 
 SNAPSHOT_TTL = timedelta(seconds=10)
 _snapshot_lock = Lock()
+logger = logging.getLogger(__name__)
 
 
 def public_projects(config, force=False):
     """Return (projects, read block, from cache, stale)."""
     key = config['TARGET_CHAIN_ID'], config['CORE_ADDRESS'].lower()
-    with _snapshot_lock:
+    snapshot = db.session.get(ProjectSnapshot, key)
+    if snapshot and not force and utcnow() - snapshot.checked_at < SNAPSHOT_TTL:
+        return snapshot.projects, snapshot.read_block, True, False
+    waited = False
+    if not _snapshot_lock.acquire(blocking=False):
+        if snapshot:
+            # Do not queue cached page requests behind a slow upstream refresh.
+            return snapshot.projects, snapshot.read_block, True, True
+        if not _snapshot_lock.acquire(timeout=PROJECT_READ_SECONDS):
+            raise TransientRpcError('Project data is still loading; retry shortly')
+        waited = True
+    try:
         snapshot = db.session.get(ProjectSnapshot, key)
-        if snapshot and not force and utcnow() - snapshot.checked_at < SNAPSHOT_TTL:
+        if waited and snapshot is None:
+            raise TransientRpcError('Project data could not be refreshed; retry shortly')
+        if snapshot and (not force or waited) and utcnow() - snapshot.checked_at < SNAPSHOT_TTL:
             return snapshot.projects, snapshot.read_block, True, False
         try:
             reader = ChainReader(config)
             projects = reader.projects(range(1, reader.project_count + 1))
-        except TransientRpcError:
+        except (RuntimeError, ValueError) as failure:
+            logger.warning('Public project refresh failed: %s', failure)
             if snapshot:
                 return snapshot.projects, snapshot.read_block, True, True
             raise
@@ -35,6 +51,8 @@ def public_projects(config, force=False):
         snapshot.checked_at = utcnow()
         db.session.commit()
         return projects, reader.block_number, False, False
+    finally:
+        _snapshot_lock.release()
 
 
 def summarize_projects(projects, read_block):

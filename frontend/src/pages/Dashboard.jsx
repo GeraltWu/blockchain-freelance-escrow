@@ -114,7 +114,7 @@ export function Dashboard() {
       {error && <Alert color="red" title={data ? 'Could not refresh projects' : 'Projects unavailable'}>
         {error.response?.data?.error?.message || error.message}{data && ' Showing the previous result.'}
       </Alert>}
-      {data?.stale && <Alert color="yellow">The RPC is unavailable. Showing saved projects through block {data.readBlock}.</Alert>}
+      {data?.stale && <Alert color="yellow">Showing saved projects through block {data.readBlock}. Refresh again shortly for the latest data.</Alert>}
       {summary ? <Overview summary={summary} /> : loading && <Skeleton height={218} radius="md" />}
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md" style={{ alignItems: 'start' }}>

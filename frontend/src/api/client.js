@@ -4,5 +4,6 @@ import axios from 'axios'
 // 仅在 API 独立部署到其他域名时，才需要通过 VITE_API_BASE_URL 覆盖。
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
-  timeout: 8000,
+  // Chain-backed reads have a 12-second server budget; allow network/proxy overhead.
+  timeout: 20000,
 })

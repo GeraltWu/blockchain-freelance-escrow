@@ -2,10 +2,13 @@ import time
 import unittest
 from unittest.mock import patch
 
+from flask import g
+
 from app import create_app
 from app.chain_reader import TransientRpcError
 from app.extensions import db
 from app.models import ProjectMetadata
+from app.public_state import _snapshot_lock
 
 
 CLIENT = '0x' + 'a' * 40
@@ -119,6 +122,24 @@ class ProjectRoutesTest(unittest.TestCase):
         self.assertEqual(data['rpc'], 'ok')
         self.assertEqual(data['projectCount'], 2)
 
+    def test_project_response_exposes_backend_processing_time(self):
+        response = self.client.get('/api/projects/1')
+        self.assertEqual(response.status_code, 200)
+        self.assertRegex(response.headers['Server-Timing'], r'^app;dur=\d+\.\d$')
+
+    def test_slow_successful_request_is_logged_without_query_contents(self):
+        @self.app.before_request
+        def simulate_slow_request():
+            g.request_started -= 3
+
+        with self.assertLogs(self.app.logger, level='INFO') as logs:
+            response = self.client.get('/api/projects/1?note=private-value')
+        self.assertEqual(response.status_code, 200)
+        message = '\n'.join(logs.output)
+        self.assertIn('path=/api/projects/1', message)
+        self.assertIn('status=200', message)
+        self.assertNotIn('private-value', message)
+
     def test_dashboard_summary_uses_current_chain_state(self):
         response = self.client.get('/api/analytics/summary')
         self.assertEqual(response.status_code, 200)
@@ -138,6 +159,30 @@ class ProjectRoutesTest(unittest.TestCase):
         self.assertTrue(stale['stale'])
         self.assertEqual(stale['source'], 'database')
         self.assertEqual(stale['items'], second['items'])
+
+    def test_slow_refresh_does_not_block_other_requests_with_saved_data(self):
+        first = self.client.get('/api/projects').get_json()
+        _snapshot_lock.acquire()
+        try:
+            with patch('app.public_state.ChainReader') as reader:
+                response = self.client.get('/api/projects?refresh=1')
+            reader.assert_not_called()
+        finally:
+            _snapshot_lock.release()
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data['stale'])
+        self.assertEqual(data['source'], 'database')
+        self.assertEqual(data['items'], first['items'])
+
+    def test_waiting_without_a_snapshot_does_not_start_a_second_slow_read(self):
+        with patch('app.public_state._snapshot_lock') as lock:
+            lock.acquire.side_effect = [False, True]
+            with patch('app.public_state.ChainReader') as reader:
+                response = self.client.get('/api/projects')
+        self.assertEqual(response.status_code, 503)
+        reader.assert_not_called()
+        lock.release.assert_called_once()
 
 
 if __name__ == '__main__':

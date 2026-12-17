@@ -150,7 +150,7 @@ export function Projects() {
           </Stack>
         </Alert>
       )}
-      {data?.stale && <Alert color="yellow">The RPC is unavailable. Showing saved projects through block {data.readBlock}.</Alert>}
+      {data?.stale && <Alert color="yellow">Showing saved projects through block {data.readBlock}. Refresh again shortly for the latest data.</Alert>}
 
       {loading ? (
         <Stack gap="sm">{[0, 1, 2].map((item) => <Skeleton key={item} height={104} radius="md" />)}</Stack>

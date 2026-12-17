@@ -45,6 +45,7 @@ MILESTONE_STATUSES = ('PENDING', 'SUBMITTED', 'REVISION_REQUESTED', 'DISPUTED', 
 NEXT_PROJECT_ID = '0xe935b7b1'
 GET_PROJECT = '0xf0f3f2c8'
 GET_MILESTONE = '0x056da8df'
+PROJECT_READ_SECONDS = 12
 
 
 class TransientRpcError(RuntimeError):
@@ -60,19 +61,33 @@ class LogRangeRpcError(RuntimeError):
 
 
 class JsonRpc:
-    def __init__(self, url):
+    def __init__(self, url, budget_seconds=None):
         if not url or not url.startswith(('http://', 'https://')):
             raise ValueError('RPC_URL must be an HTTP(S) URL')
         self.url = url
         self.host = urlsplit(url).hostname or 'unknown'
         self.request_id = 0
+        self.deadline = time.monotonic() + budget_seconds if budget_seconds is not None else None
+
+    def _timeout(self):
+        remaining = self.deadline - time.monotonic() if self.deadline is not None else 20
+        if remaining <= 0:
+            raise TransientRpcError('RPC read took too long; retry shortly')
+        return min(20, remaining)
+
+    def _retry_pause(self, attempt):
+        delay = 1 + attempt * 2
+        if self._timeout() <= delay:
+            raise TransientRpcError('RPC read took too long; retry shortly')
+        time.sleep(delay)
 
     def _post(self, payload, label):
+        timeout = self._timeout()
         started = time.monotonic()
         body = json.dumps(payload).encode('utf-8')
         request = Request(self.url, data=body, headers={'Content-Type': 'application/json'})
         try:
-            with urlopen(request, timeout=20, context=rpc_ssl_context()) as response:
+            with urlopen(request, timeout=timeout, context=rpc_ssl_context()) as response:
                 payload = json.load(response)
         except HTTPError as error:
             logger.warning('RPC HTTP error: method=%s host=%s status=%s elapsed=%.2fs',
@@ -95,6 +110,9 @@ class JsonRpc:
             logger.warning('RPC invalid JSON: method=%s host=%s elapsed=%.2fs',
                            label, self.host, time.monotonic() - started)
             raise RuntimeError(f'{label} returned invalid JSON') from None
+        elapsed = time.monotonic() - started
+        if elapsed >= 2:
+            logger.info('Slow RPC response: method=%s host=%s elapsed=%.2fs', label, self.host, elapsed)
         return payload
 
     def _result(self, payload, request_id, label):
@@ -137,9 +155,9 @@ class JsonRpc:
             except RateLimitRpcError:
                 if attempt == 2:
                     raise
-                time.sleep(1 + attempt * 2)
+                self._retry_pause(attempt)
 
-    def batch(self, calls):
+    def batch(self, calls, return_errors=False):
         if not calls:
             return []
         requests = []
@@ -156,11 +174,21 @@ class JsonRpc:
                     logger.warning('RPC invalid batch response: host=%s', self.host)
                     raise RuntimeError('RPC batch returned an invalid response')
                 by_id = {item.get('id'): item for item in responses if isinstance(item, dict)}
-                return [self._result(by_id.get(item['id']), item['id'], item['method']) for item in requests]
+                results = []
+                for item in requests:
+                    try:
+                        results.append(self._result(by_id.get(item['id']), item['id'], item['method']))
+                    except RateLimitRpcError:
+                        raise
+                    except RuntimeError as failure:
+                        if not return_errors:
+                            raise
+                        results.append(failure)
+                return results
             except RateLimitRpcError:
                 if attempt == 2:
                     raise
-                time.sleep(1 + attempt * 2)
+                self._retry_pause(attempt)
 
 
 def _bytes_result(hex_value):
@@ -231,7 +259,7 @@ class ChainReader:
             if not is_valid_address(config.get(key)):
                 raise ValueError(f'{key} must be a deployed contract address')
         self.config = config
-        self.rpc = rpc or JsonRpc(config.get('RPC_URL'))
+        self.rpc = rpc or JsonRpc(config.get('RPC_URL'), budget_seconds=PROJECT_READ_SECONDS)
         chain_id, block_number = self.rpc.batch([
             ('eth_chainId', []), ('eth_blockNumber', []),
         ])
@@ -239,18 +267,43 @@ class ChainReader:
             raise RuntimeError('RPC is connected to the wrong chain')
         self.block_number = int(block_number, 16)
         self.block_tag = hex(self.block_number)
-        next_id = self._call(config['REGISTRY_ADDRESS'], NEXT_PROJECT_ID)
-        self.project_count = int(next_id, 16) - 1
-        if self.project_count < 0:
+        self._project_count = None
+
+    def _set_project_count(self, next_id):
+        self._project_count = int(next_id, 16) - 1
+        if self._project_count < 0:
             raise ValueError('Invalid nextProjectId response')
+
+    @property
+    def project_count(self):
+        if self._project_count is None:
+            self._set_project_count(self._call(self.config['REGISTRY_ADDRESS'], NEXT_PROJECT_ID))
+        return self._project_count
 
     def _call(self, address, data):
         return self.rpc.call('eth_call', [{'to': address, 'data': data}, self.block_tag])
 
     def project(self, project_id, include_milestones=False):
-        if not 1 <= project_id <= self.project_count:
+        if project_id < 1:
             return None
-        result = self.projects([project_id])[0]
+        if self._project_count is None:
+            # Read both at the pinned block; an unknown ID may revert only its own call.
+            next_id, raw = self.rpc.batch([
+                ('eth_call', [{'to': self.config['REGISTRY_ADDRESS'], 'data': NEXT_PROJECT_ID}, self.block_tag]),
+                ('eth_call', [{'to': self.config['CORE_ADDRESS'], 'data': GET_PROJECT + f'{project_id:064x}'}, self.block_tag]),
+            ], return_errors=True)
+            if isinstance(next_id, Exception):
+                raise next_id
+            self._set_project_count(next_id)
+        else:
+            raw = None
+        if project_id > self._project_count:
+            return None
+        if isinstance(raw, Exception):
+            raise raw
+        if raw is None:
+            raw = self._call(self.config['CORE_ADDRESS'], GET_PROJECT + f'{project_id:064x}')
+        result = self._project_result(project_id, raw)
         if include_milestones:
             calls = [
                 ('eth_call', [{
@@ -265,6 +318,12 @@ class ChainReader:
             ]
         return result
 
+    def _project_result(self, project_id, raw):
+        return {
+            **decode_project(raw), 'projectId': project_id,
+            'chainId': self.config['TARGET_CHAIN_ID'], 'readBlock': self.block_number,
+        }
+
     def projects(self, project_ids):
         ids = list(project_ids)
         if any(not 1 <= project_id <= self.project_count for project_id in ids):
@@ -277,9 +336,6 @@ class ChainReader:
             for project_id in ids
         ]
         return [
-            {
-                **decode_project(raw), 'projectId': project_id,
-                'chainId': self.config['TARGET_CHAIN_ID'], 'readBlock': self.block_number,
-            }
+            self._project_result(project_id, raw)
             for project_id, raw in zip(ids, self.rpc.batch(calls))
         ]
