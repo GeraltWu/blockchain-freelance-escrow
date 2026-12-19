@@ -2,6 +2,8 @@
 
 The contract set is `ProjectRegistry.sol`, `EscrowCore.sol`, and `DisputeManager.sol`. The function table and state model are in [`../docs/design/`](../docs/design/README.md).
 
+The course [Smart Contract Deployment Details](../docs/group-project/en/smart-contract-deployment-details.md) record the current Remix/Sepolia deployment. Application configuration and cloud hosting are covered separately in [Setup Instructions](../docs/group-project/en/setup-instructions.md).
+
 All three files use `pragma solidity ^0.8.20`, so Remix compiler 0.8.34 can compile them. Use the same compiler version and optimization settings for all three deployments, and record those settings with the deployment addresses.
 
 ## Deployment order

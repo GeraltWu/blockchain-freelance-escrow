@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="804" viewBox="0 0 1200 804" role="img" aria-labelledby="title desc">
+<title id="title">Freelance Escrow system architecture</title>
+<desc id="desc">React calls Flask through Nginx. MetaMask sends signed transactions to Sepolia independently. Flask uses read-only RPC and persists data in SQLite. Registry registers projects with Core and Manager calls Core to settle disputes.</desc>
+<defs>
+<style>text{font-family:Arial,sans-serif;text-anchor:middle;fill:#172f46;font-size:19px}.zone{font-weight:bold;letter-spacing:2px;font-size:18px}.node{font-weight:bold;font-size:24px}.sub{fill:#40566b}.write{fill:#006754;font-weight:bold}.read{fill:#185a92;font-weight:bold}</style>
+<marker id="m0" markerWidth="6" markerHeight="6" refX="5.8" refY="3" orient="auto-start-reverse"><path d="M0 0L6 3L0 6Z" fill="#334e65"/></marker>
+<marker id="m1" markerWidth="6" markerHeight="6" refX="5.8" refY="3" orient="auto-start-reverse"><path d="M0 0L6 3L0 6Z" fill="#006754"/></marker>
+<marker id="m2" markerWidth="6" markerHeight="6" refX="5.8" refY="3" orient="auto-start-reverse"><path d="M0 0L6 3L0 6Z" fill="#185a92"/></marker>
+</defs>
+<rect width="1200" height="804" fill="white"/>
+<rect x="14" y="14" width="1172" height="174" fill="none" stroke="#788ea0" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="600" y="45" class="zone">MOBILE DEVICE</text>
+<rect x="60" y="73" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="235" y="106" class="node">React + ethers.js</text>
+<text x="235" y="135" class="sub">Mobile browser</text>
+<rect x="790" y="73" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="965" y="106" class="node">MetaMask</text>
+<text x="965" y="135" class="sub">User approval and signing</text>
+<path d="M410 114H790" stroke="#334e65" stroke-width="2.4" fill="none" marker-start="url(#m0)" marker-end="url(#m0)"/>
+<text x="600" y="99" class="">Wallet requests</text>
+<text x="600" y="142" class="sub">Account and signatures</text>
+<rect x="14" y="282" width="442" height="508" fill="none" stroke="#788ea0" stroke-width="2" stroke-dasharray="9 6"/>
+<rect x="744" y="282" width="442" height="508" fill="none" stroke="#788ea0" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="342" y="319" class="zone">CLOUD HOST</text>
+<text x="965" y="319" class="zone">ETHEREUM SEPOLIA</text>
+<path d="M235 155V350" stroke="#334e65" stroke-width="2.4" fill="none" marker-start="url(#m0)" marker-end="url(#m0)"/>
+<text x="307" y="232" class="">HTTPS</text>
+<text x="316" y="256" class="sub">UI + /api</text>
+<path d="M965 155V281" stroke="#006754" stroke-width="3.5" fill="none" marker-end="url(#m1)"/>
+<text x="843" y="226" class="write">Signed transactions</text>
+<text x="843" y="251" class="sub">Wallet RPC</text>
+<rect x="60" y="350" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="235" y="383" class="node">Nginx</text>
+<text x="235" y="412" class="sub">Static files and API proxy</text>
+<rect x="60" y="501" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="235" y="534" class="node">Flask + Gunicorn</text>
+<text x="235" y="563" class="sub">Sessions and event verification</text>
+<path d="M235 432V501" stroke="#334e65" stroke-width="2.4" fill="none" marker-start="url(#m0)" marker-end="url(#m0)"/>
+<text x="285" y="474" class="">/api</text>
+<path d="M410 542H744" stroke="#185a92" stroke-width="3.5" fill="none" stroke-dasharray="9 5" marker-end="url(#m2)"/>
+<text x="580" y="502" class="read">Read-only RPC</text>
+<text x="580" y="528" class="sub">State, logs and receipts</text>
+<path d="M60 677V739A175 18 0 0 0 410 739V677" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/><ellipse cx="235" cy="677" rx="175" ry="18" fill="#e3ebf3" stroke="#334e65" stroke-width="2"/>
+<path d="M235 583V659" stroke="#334e65" stroke-width="2.4" fill="none" marker-start="url(#m0)" marker-end="url(#m0)"/>
+<text x="314" y="628" class="">Read / write</text>
+<text x="235" y="720" class="node">SQLite</text>
+<text x="235" y="744" class="sub">Metadata, originals and cache</text>
+<rect x="790" y="350" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="965" y="383" class="node">ProjectRegistry</text>
+<text x="965" y="412" class="sub">Project IDs and registration</text>
+<rect x="790" y="501" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="965" y="534" class="node">EscrowCore</text>
+<text x="965" y="563" class="sub">ETH custody and withdrawals</text>
+<rect x="790" y="674" width="350" height="82" fill="#f2f6fa" stroke="#334e65" stroke-width="2"/>
+<text x="965" y="707" class="node">DisputeManager</text>
+<text x="965" y="736" class="sub">Evidence, rulings and timeouts</text>
+<path d="M965 432V501" stroke="#334e65" stroke-width="2.4" fill="none" marker-end="url(#m0)"/>
+<text x="866" y="474" class="">registerProject</text>
+<path d="M876 583V674" stroke="#334e65" stroke-width="2.4" fill="none" marker-end="url(#m0)"/>
+<path d="M1054 674V583" stroke="#334e65" stroke-width="2.4" fill="none" marker-end="url(#m0)"/>
+<text x="816" y="636" class="">openCase</text>
+<text x="966" y="620" class="">Ruling or</text>
+<text x="966" y="646" class="">timeout split</text>
+</svg>

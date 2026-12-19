@@ -1,0 +1,36 @@
+@startuml
+title Original text — transaction anchoring and recoverable database save
+hide footbox
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam sequenceParticipantBackgroundColor #EFF6FF
+skinparam sequenceParticipantBorderColor #93C5FD
+actor Participant as U
+participant "React + MetaMask" as F
+participant "Sepolia contracts" as C
+participant "Flask API" as B
+database SQLite as DB
+U -> F : Enter exact text
+F -> F : keccak256(UTF-8 bytes), no normalization
+F -> C : User signs transaction containing hash
+C --> F : Successful mined receipt
+F -> B : Wallet challenge / personal_sign verification
+B --> F : HttpOnly participant session
+F -> B : POST body + txHash + record identifiers
+B -> C : Read receipt, sender, event and current roles
+B -> B : Recompute hash and match all identifiers
+alt Valid matching event and authorized author
+  B -> DB : Insert immutable original text (idempotent event key)
+  B --> F : Saved
+else Transient failure
+  B --> F : Retryable error
+  F -> B : Up to 3 total save attempts
+  note over U,F : If still unsuccessful: keep original text + txHash.\nRecovery resends text, not the blockchain transaction.
+end
+U -> F : Participant opens private content
+F -> B : GET content with signed session
+B -> C : Check current project's participants
+B -> DB : Read records in deployment + project scope
+B --> F : Authorized plain text
+note over B,DB : Database files are excluded from Git.\nBodies are plain text; database operators can read them.
+@enduml

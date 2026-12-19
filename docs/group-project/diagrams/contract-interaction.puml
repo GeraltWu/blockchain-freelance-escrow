@@ -1,0 +1,50 @@
+@startuml
+title Contract interaction — creation, settlement and withdrawal
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam sequenceMessageAlign center
+skinparam roundcorner 12
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #334155
+  ParticipantBackgroundColor #EFF6FF
+  ParticipantBorderColor #93C5FD
+  LifeLineBorderColor #CBD5E1
+  GroupBackgroundColor #F8FAFC
+}
+actor Client
+actor Freelancer
+actor Arbitrator
+participant ProjectRegistry as R
+participant EscrowCore as C
+participant DisputeManager as D
+group Create and fund
+Client -> R : createProject(participants, deadline, milestones)
+R -> C : registerProject(projectId, ...)
+note over R,C : Registry-only registration; same transaction
+Freelancer -> C : acceptProject(projectId)
+Client -> C : fundEscrow(projectId) + exact total ETH
+end
+group Submission and disagreement
+Freelancer -> C : submitMilestone(projectId, index, workHash)
+Client -> C : raiseDispute(projectId, index)
+C -> D : openCase(projectId, index, client)
+D --> C : caseId
+Client -> D : submitEvidence(caseId, hash)
+Freelancer -> D : submitEvidence(caseId, hash)
+end
+alt Arbitrator rules after both parties submit evidence OR evidence deadline
+Arbitrator -> D : resolveDispute(caseId, payFreelancer)
+D -> C : applyRuling(projectId, index, payFreelancer)
+else Still open at evidence deadline + 7 days
+Client -> D : resolveTimedOutDispute(caseId)
+note right : Either client or freelancer may call.
+D -> C : applyTimeoutSplit(projectId, index)
+end
+note over C,D : Manager-only callbacks; one settlement per milestone.
+note over C : Settlement creates credits; it does not send ETH.
+Freelancer -> C : withdraw(projectId), if credited
+C --> Freelancer : ETH after effects + reentrancy guard
+Client -> C : withdraw(projectId), if credited
+C --> Client : ETH after effects + reentrancy guard
+@enduml

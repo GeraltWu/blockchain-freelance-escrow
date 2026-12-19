@@ -1,0 +1,44 @@
+@startuml
+title Milestone escrow — business process
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EFF6FF
+  BorderColor #93C5FD
+  DiamondBackgroundColor #F0FDFA
+  DiamondBorderColor #5EEAD4
+  FontColor #0F172A
+}
+start
+:Client creates project with three distinct addresses;
+if (Cancelled before funding?) then (yes)
+  :CANCELLED;
+  stop
+else (no)
+  :Freelancer accepts\nClient deposits exact total before deadline;
+endif
+:Review each milestone independently;
+if (First submission by deadline?) then (yes)
+  :Freelancer submits work hash;
+  if (Client requests revision?) then (yes)
+    :One revision allowed\nResubmit or contest the request;
+  endif
+  if (Submitted work approved?) then (yes)
+    :Credit freelancer;
+  else (dispute raised)
+    :Open dispute\nAllow up to three days for evidence;
+    if (First valid settlement transaction?) then (ruling)
+      :Arbitrator rules after both sides submit\nor the evidence period ends;
+      :Credit the selected party;
+    else (timeout)
+      :Either party calls the split\n7 days after evidence closes;
+      :Credit both parties equally\nOdd wei goes to client;
+    endif
+  endif
+else (no)
+  :Client claims refund after expiry\nwhile milestone is still PENDING;
+  :Credit client;
+endif
+:Recipient withdraws available credit;
+stop
+@enduml

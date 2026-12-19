@@ -1,0 +1,33 @@
+@startuml
+!pragma layout smetana
+title Milestone state transitions
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #EFF6FF
+  BorderColor #60A5FA
+  FontColor #0F172A
+}
+[*] --> PENDING
+PENDING --> SUBMITTED : Freelancer: first submission by deadline
+PENDING --> REFUNDED : Client: expired + still pending
+SUBMITTED --> REVISION_REQUESTED : Client: revisionCount = 0
+REVISION_REQUESTED --> SUBMITTED : Freelancer: resubmit (once)
+SUBMITTED --> RELEASED : Client: approve
+SUBMITTED --> DISPUTED : Client, or freelancer after 7 days
+REVISION_REQUESTED --> DISPUTED : Either party
+DISPUTED --> RELEASED : Arbitrator: pay freelancer
+DISPUTED --> REFUNDED : Arbitrator: refund client
+DISPUTED --> SPLIT : Either party: timeout settlement
+RELEASED --> [*]
+REFUNDED --> [*]
+SPLIT --> [*]
+note bottom of SUBMITTED
+  Submitted work is not refundable merely
+  because the project deadline has passed.
+end note
+note bottom of SPLIT
+  Terminal states allocate withdrawable credits.
+  Withdrawal does not change milestone state.
+end note
+@enduml

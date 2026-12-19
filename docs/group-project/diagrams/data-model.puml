@@ -1,0 +1,90 @@
+@startuml
+title Contract state and SQLite records
+skinparam classFontStyle bold
+skinparam classBackgroundColor white
+skinparam classBorderColor #49647C
+skinparam ArrowColor #334e65
+skinparam nodesep 86
+skinparam ranksep 38
+hide methods
+hide circle
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 2
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+package "Sepolia / contract storage" #EFF6FF {
+  class Project {
+    projectId : uint256
+    client / freelancer / arbitrator : address
+    deadline : uint64
+    status : ProjectStatus
+    totalWei / unresolvedWei : uint256
+  }
+  class Milestone {
+    projectId + index
+    description / amountWei
+    status / revisionCount
+    workHash / revisionReasonHash
+    lastSubmittedAt / resolvedAt
+  }
+  class DisputeCase {
+    caseId / projectId / milestoneIndex
+    openedBy / evidenceDeadline
+    status / payFreelancer
+    evidenceHashes[party][]
+  }
+  class Credit {
+    projectId + recipient
+    amountWei : uint256
+  }
+  Project "1" -right- "1..10" Milestone
+  Milestone "1" -right- "0..1" DisputeCase
+  Project "1" -left- "0..2" Credit
+}
+package "SQLite / active application tables" #F0FDFA {
+  class "Deployment key" as Scope <<logical>> {
+    chain_id + core_address
+  }
+  class project_metadata {
+    PK chain_id + core_address + project_id
+    title : public
+    description : participant access
+  }
+  class content_records {
+    PK id
+    chain_id / core_address / project_id
+    milestone_index / case_id?
+    kind / author_address / body
+    content_hash / tx_hash / log_index
+    block_number / created_at
+    UNIQUE chain_id + tx_hash + log_index
+  }
+  class activity_events {
+    PK id
+    chain_id / core_address / project_id
+    block_number / tx_hash / log_index
+    payload : decoded public event
+    UNIQUE deployment + tx_hash + log_index
+  }
+  class activity_cursor {
+    PK chain_id + core_address
+    block_number / checked_at
+  }
+  class project_snapshot {
+    PK chain_id + core_address
+    read_block / checked_at / projects JSON
+  }
+}
+Project ..> project_metadata : project ID
+Milestone ..> activity_events : milestone events
+DisputeCase ..> content_records : evidence by case ID
+Scope ..> project_snapshot
+Scope ..> activity_cursor
+activity_cursor ..> activity_events : scan progress
+content_records .left. activity_events : transaction + log index
+legend bottom
+  Solid lines show contract cardinality. Dotted lines show logical associations.
+  All SQLite lookups are scoped by deployment. The deployment key is not a table.
+endlegend
+@enduml

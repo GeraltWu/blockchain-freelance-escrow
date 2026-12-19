@@ -1,0 +1,22 @@
+{
+  "network": "Ethereum Sepolia",
+  "chainId": 11155111,
+  "repository": "https://github.com/GeraltWu/blockchain-freelance-escrow",
+  "contractDeploymentTool": "Remix IDE with MetaMask",
+  "contracts": {
+    "ProjectRegistry": "0x796287a06265069D0a74E4118415E76167d7eA4E",
+    "EscrowCore": "0x34eCd905d84099b32673Fa136cEB33316B11ab7e",
+    "DisputeManager": "0x1969683B77BAe806692ca3633e4f66Cb43acd3ED"
+  },
+  "registryDeploymentBlock": 12320693,
+  "artifactCompiler": "0.8.34",
+  "artifactOptimizerEnabled": false,
+  "artifactEvmVersion": "osaka",
+  "coreConstructorArguments": {
+    "registryAddress": "0x796287a06265069D0a74E4118415E76167d7eA4E",
+    "managerAddress": "0x1969683B77BAe806692ca3633e4f66Cb43acd3ED"
+  },
+  "initializationCoreAddress": "0x34eCd905d84099b32673Fa136cEB33316B11ab7e",
+  "artifactsPath": "contracts/artifacts/",
+  "frontendAbiPath": "frontend/src/web3/abi/"
+}
